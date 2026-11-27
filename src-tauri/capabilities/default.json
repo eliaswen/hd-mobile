@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The app's own window. Files are picked and written by the Rust side, so the front end gets no file system access.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

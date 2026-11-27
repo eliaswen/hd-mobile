@@ -1,0 +1,136 @@
+//! Shared app state: paths, settings, the device, the server and the log.
+
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use anyhow::{Result, bail};
+
+use crate::logging::{LogBuffer, LogControl};
+use crate::paths::Paths;
+use crate::platform::Platform;
+use crate::server::{IdleLimit, ServerManager};
+use crate::settings::Settings;
+use crate::setup::Files;
+
+pub struct App {
+    pub paths: Paths,
+    pub platform: Arc<dyn Platform>,
+    pub settings: Arc<Mutex<Settings>>,
+    /// Why settings.json could not be loaded. While set, nothing is saved,
+    /// so a file from a newer app version is never overwritten.
+    pub settings_error: Option<String>,
+    pub server: Arc<ServerManager>,
+    pub logs: Arc<LogBuffer>,
+    pub log_control: LogControl,
+    /// The setup task running now, if any.
+    busy: Mutex<Option<&'static str>>,
+    pub install_cancel: Arc<AtomicBool>,
+}
+
+/// Releases the busy flag when dropped.
+pub struct BusyGuard<'a>(&'a Mutex<Option<&'static str>>);
+
+impl Drop for BusyGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut busy) = self.0.lock() {
+            *busy = None;
+        }
+    }
+}
+
+impl App {
+    pub fn new(paths: Paths, platform: Arc<dyn Platform>, logs: Arc<LogBuffer>, log_control: LogControl) -> Self {
+        let (settings, settings_error) = match Settings::load(&paths.settings()) {
+            Ok(settings) => (settings, None),
+            Err(error) => {
+                tracing::error!(error = format!("{error:#}"), "settings.json could not be loaded");
+                (Settings::default(), Some(format!("{error:#}")))
+            }
+        };
+        log_control.set_level(settings.server.log_level);
+        Self {
+            paths,
+            server: ServerManager::new(Arc::clone(&platform)),
+            platform,
+            settings: Arc::new(Mutex::new(settings)),
+            settings_error,
+            logs,
+            log_control,
+            busy: Mutex::new(None),
+            install_cancel: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    pub fn settings(&self) -> Settings {
+        match self.settings.lock() {
+            Ok(settings) => settings.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    /// Change the settings and save them.
+    pub fn update<T>(&self, change: impl FnOnce(&mut Settings) -> T) -> Result<T> {
+        if let Some(error) = &self.settings_error {
+            bail!("Settings are read-only because settings.json could not be loaded: {error}");
+        }
+        let mut settings = match self.settings.lock() {
+            Ok(settings) => settings,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let mut next = settings.clone();
+        let result = change(&mut next);
+        next.save(&self.paths.settings())?;
+        *settings = next;
+        Ok(result)
+    }
+
+    /// Replace all settings (backup import).
+    pub fn replace_settings(&self, new: Settings) {
+        self.log_control.set_level(new.server.log_level);
+        match self.settings.lock() {
+            Ok(mut settings) => *settings = new,
+            Err(poisoned) => *poisoned.into_inner() = new,
+        }
+    }
+
+    pub fn files(&self) -> Files {
+        Files {
+            picked_apk: self.paths.picked_apk().is_file(),
+            patched_apk: self.paths.patched_apk().is_file(),
+            resources: self.paths.resources_dir().is_dir(),
+        }
+    }
+
+    /// Claim the single setup slot, so two steps never run at once.
+    pub fn begin(&self, task: &'static str) -> Result<BusyGuard<'_>> {
+        let mut busy = match self.busy.lock() {
+            Ok(busy) => busy,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if let Some(running) = *busy {
+            bail!("Please wait: \"{running}\" is still running.");
+        }
+        *busy = Some(task);
+        Ok(BusyGuard(&self.busy))
+    }
+
+    pub fn idle_limit(&self) -> IdleLimit {
+        let settings = Arc::clone(&self.settings);
+        Arc::new(move || {
+            let minutes = settings.lock().ok()?.server.idle_stop_minutes?;
+            Some(Duration::from_secs(u64::from(minutes) * 60))
+        })
+    }
+
+    /// Delete the cached APKs once setup no longer needs them.
+    pub fn clean_cache(&self) {
+        for path in [self.paths.picked_apk(), self.paths.patched_apk()] {
+            match std::fs::remove_file(&path) {
+                Ok(()) => tracing::info!(path = %path.display(), "removed cached APK"),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => tracing::warn!(path = %path.display(), error = %e, "could not remove cached APK"),
+            }
+        }
+    }
+}

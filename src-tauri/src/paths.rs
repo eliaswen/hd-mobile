@@ -1,0 +1,76 @@
+//! Where the app keeps its files. Everything lives in app-private storage:
+//! `files/` for state that must survive, `cache/` for the APKs in flight.
+
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone)]
+pub struct Paths {
+    /// App-private persistent storage (`/data/user/0/<id>/files` on Android).
+    pub files: PathBuf,
+    /// App-private cache (`/data/user/0/<id>/cache` on Android).
+    pub cache: PathBuf,
+}
+
+impl Paths {
+    pub fn new(files: impl Into<PathBuf>, cache: impl Into<PathBuf>) -> Self {
+        Self {
+            files: files.into(),
+            cache: cache.into(),
+        }
+    }
+
+    /// The server's directory, handed to `hd_server::Options::in_dir`.
+    pub fn server_dir(&self) -> PathBuf {
+        self.files.join("server")
+    }
+
+    /// The server's options with every path inside [`Self::server_dir`].
+    pub fn server_options(&self) -> hd_server::Options {
+        hd_server::Options::in_dir(self.server_dir())
+    }
+
+    pub fn resources_dir(&self) -> PathBuf {
+        self.server_options().resources_dir
+    }
+
+    pub fn server_key(&self) -> PathBuf {
+        self.server_options().key_file
+    }
+
+    /// The directory holding the account index and one directory per account.
+    pub fn accounts_dir(&self) -> PathBuf {
+        let accounts_file = self.server_options().accounts_file;
+        accounts_file
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| self.server_dir().join("data"))
+    }
+
+    pub fn signing_keystore(&self) -> PathBuf {
+        self.files.join("signing.p12")
+    }
+
+    /// The keystore's random password, generated on first use.
+    pub fn signing_password(&self) -> PathBuf {
+        self.files.join("signing.password")
+    }
+
+    pub fn settings(&self) -> PathBuf {
+        self.files.join("settings.json")
+    }
+
+    /// The APK the user picked, copied out of the content provider.
+    pub fn picked_apk(&self) -> PathBuf {
+        self.cache.join("picked.apk")
+    }
+
+    /// The patched APK, waiting to be installed.
+    pub fn patched_apk(&self) -> PathBuf {
+        self.cache.join("patched.apk")
+    }
+
+    /// A backup picked for import, waiting for its passphrase.
+    pub fn pending_import(&self) -> PathBuf {
+        self.cache.join("import.backup")
+    }
+}

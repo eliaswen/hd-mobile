@@ -1,0 +1,406 @@
+//! The in-process hd-server: start, stop, status and the idle auto-stop.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail};
+use serde::Serialize;
+use tokio::sync::{Mutex, watch};
+
+use crate::idle::{IdleState, IdleTimer};
+use crate::logging::now_millis;
+use crate::paths::Paths;
+use crate::platform::Platform;
+use crate::settings::ServerSettings;
+use crate::setup::{ASSET_URL, GAME_HOST, GAME_PORT, HTTP_PORT};
+
+/// How often the monitor refreshes the activity and checks the idle timer.
+const MONITOR_PERIOD: Duration = Duration::from_secs(5);
+
+const NOTIFICATION_TITLE: &str = "hd-mobile server";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum ServerState {
+    Stopped {
+        /// Why it last stopped, when not by the user (e.g. idle auto-stop).
+        reason: Option<String>,
+    },
+    Starting,
+    Running {
+        since: u64,
+        http: String,
+        game: String,
+    },
+    Stopping,
+    Failed {
+        message: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerStatus {
+    #[serde(flatten)]
+    pub state: ServerState,
+    /// Open game connections; `None` when the server cannot report them.
+    pub connections: Option<usize>,
+    /// Last client activity (ms since epoch); `None` when unknown or never.
+    pub last_activity: Option<u64>,
+    /// Seconds until the idle auto-stop, while it is counting down.
+    pub idle_stop_in: Option<u64>,
+}
+
+impl ServerStatus {
+    fn new(state: ServerState) -> Self {
+        Self {
+            state,
+            connections: None,
+            last_activity: None,
+            idle_stop_in: None,
+        }
+    }
+}
+
+/// What the server can report about its game connections.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Activity {
+    pub connections: Option<usize>,
+    pub last_activity: Option<u64>,
+}
+
+/// The running server's connection activity.
+///
+/// hd-server 0.2.0 does not expose connection counts or activity yet, so
+/// this reports "unknown" and the idle auto-stop cannot fire. It is the one
+/// place to change once the server has that API.
+fn activity(_server: &hd_server::Server) -> Activity {
+    Activity::default()
+}
+
+/// Reads the live idle auto-stop setting.
+pub type IdleLimit = Arc<dyn Fn() -> Option<Duration> + Send + Sync>;
+
+pub struct ServerManager {
+    inner: Mutex<Inner>,
+    status: watch::Sender<ServerStatus>,
+    platform: Arc<dyn Platform>,
+}
+
+#[derive(Default)]
+struct Inner {
+    server: Option<hd_server::Server>,
+    monitor: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl ServerManager {
+    pub fn new(platform: Arc<dyn Platform>) -> Arc<Self> {
+        let (status, _) = watch::channel(ServerStatus::new(ServerState::Stopped { reason: None }));
+        Arc::new(Self {
+            inner: Mutex::new(Inner::default()),
+            status,
+            platform,
+        })
+    }
+
+    pub fn status(&self) -> ServerStatus {
+        self.status.borrow().clone()
+    }
+
+    pub fn subscribe(&self) -> watch::Receiver<ServerStatus> {
+        self.status.subscribe()
+    }
+
+    pub async fn is_running(&self) -> bool {
+        self.inner.lock().await.server.is_some()
+    }
+
+    fn set(&self, state: ServerState) {
+        self.status.send_replace(ServerStatus::new(state));
+    }
+
+    /// Start the foreground service and the server. Returns the readable
+    /// reason on failure, which is also the new status.
+    pub async fn start(
+        self: &Arc<Self>,
+        paths: &Paths,
+        settings: &ServerSettings,
+        patched_key: Option<&str>,
+        idle_limit: IdleLimit,
+    ) -> Result<()> {
+        let mut inner = self.inner.lock().await;
+        if inner.server.is_some() {
+            return Ok(());
+        }
+        self.set(ServerState::Starting);
+        match self.start_locked(&mut inner, paths, settings, patched_key, idle_limit).await {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                tracing::error!(error = format!("{error:#}"), "server failed to start");
+                if self.platform.is_android() {
+                    let _ = self.platform.stop_service();
+                }
+                let message = describe_start_error(&error);
+                self.set(ServerState::Failed {
+                    message: message.clone(),
+                });
+                Err(anyhow::anyhow!(message))
+            }
+        }
+    }
+
+    async fn start_locked(
+        self: &Arc<Self>,
+        inner: &mut Inner,
+        paths: &Paths,
+        settings: &ServerSettings,
+        patched_key: Option<&str>,
+        idle_limit: IdleLimit,
+    ) -> Result<()> {
+        if !paths.resources_dir().is_dir() {
+            bail!("The server's resources are missing. Run the \"Generate resources\" step first.");
+        }
+        if let Some(expected) = patched_key {
+            let key = hd_server::public_key(&paths.server_key())?;
+            if hex(&key) != expected {
+                bail!(
+                    "The server key no longer matches the one the game was patched with. Patch and install the game again, or restore the backup that holds the original key."
+                );
+            }
+        }
+        check_port(GAME_PORT, "game")?;
+        check_port(HTTP_PORT, "HTTP bootstrap")?;
+
+        if self.platform.is_android() {
+            if let Err(error) = self.platform.request_notification_permission() {
+                tracing::warn!(error = format!("{error:#}"), "notification permission");
+            }
+            self.platform
+                .start_service(NOTIFICATION_TITLE, "Starting…")?;
+        }
+
+        let server = hd_server::Server::start(server_options(paths, settings))
+            .await
+            .context("starting the server")?;
+        let since = now_millis();
+        let http = server.http_addr().to_string();
+        let game = server.game_addr().to_string();
+        tracing::info!(%http, %game, "server listening");
+        if self.platform.is_android()
+            && let Err(error) = self
+                .platform
+                .start_service(NOTIFICATION_TITLE, &format!("Listening on {game}"))
+        {
+            tracing::warn!(error = format!("{error:#}"), "updating the notification");
+        }
+        let mut status = ServerStatus::new(ServerState::Running { since, http, game });
+        let initial = activity(&server);
+        status.connections = initial.connections;
+        status.last_activity = initial.last_activity;
+        self.status.send_replace(status);
+        inner.server = Some(server);
+        inner.monitor = Some(tokio::spawn(monitor(Arc::clone(self), idle_limit)));
+        Ok(())
+    }
+
+    /// Stop the server and the foreground service. `reason` is shown when
+    /// the stop was not the user's (idle auto-stop).
+    pub async fn stop(&self, reason: Option<String>) -> Result<()> {
+        let mut inner = self.inner.lock().await;
+        if let Some(monitor) = inner.monitor.take() {
+            monitor.abort();
+        }
+        let Some(server) = inner.server.take() else {
+            return Ok(());
+        };
+        self.set(ServerState::Stopping);
+        let result = server.stop().await;
+        if self.platform.is_android()
+            && let Err(error) = self.platform.stop_service()
+        {
+            tracing::warn!(error = format!("{error:#}"), "stopping the service");
+        }
+        match result {
+            Ok(()) => {
+                tracing::info!(reason = reason.as_deref().unwrap_or("user"), "server stopped");
+                self.set(ServerState::Stopped { reason });
+                Ok(())
+            }
+            Err(error) => {
+                tracing::error!(error = format!("{error:#}"), "server stopped with an error");
+                self.set(ServerState::Failed {
+                    message: format!("The server stopped with an error: {error:#}"),
+                });
+                Err(error)
+            }
+        }
+    }
+
+    /// One monitor tick: refresh the activity and decide on the idle stop.
+    /// Returns true when the server should stop now.
+    async fn tick(&self, timer: &mut IdleTimer, limit: Option<Duration>) -> bool {
+        let inner = self.inner.lock().await;
+        let Some(server) = inner.server.as_ref() else {
+            return false;
+        };
+        let activity = activity(server);
+        let mut status = self.status.borrow().clone();
+        status.connections = activity.connections;
+        status.last_activity = activity.last_activity;
+        status.idle_stop_in = None;
+        let mut expired = false;
+        // Without a connection count the timer cannot tell idle from busy.
+        if let Some(connections) = activity.connections {
+            match timer.observe(Instant::now(), connections, limit) {
+                IdleState::Active => {}
+                IdleState::Idle { remaining } => {
+                    if limit.is_some() {
+                        status.idle_stop_in = Some(remaining.as_secs());
+                    }
+                }
+                IdleState::Expired => expired = true,
+            }
+        }
+        self.status.send_if_modified(|current| {
+            if *current != status {
+                *current = status;
+                true
+            } else {
+                false
+            }
+        });
+        expired
+    }
+}
+
+async fn monitor(manager: Arc<ServerManager>, idle_limit: IdleLimit) {
+    let mut timer = IdleTimer::new(Instant::now());
+    let mut interval = tokio::time::interval(MONITOR_PERIOD);
+    loop {
+        interval.tick().await;
+        let limit = idle_limit();
+        if manager.tick(&mut timer, limit).await {
+            let minutes = limit.map(|l| l.as_secs() / 60).unwrap_or_default();
+            let reason = format!("Stopped after {minutes} min without a game connection.");
+            // Stopping aborts this task, so it runs in its own.
+            let manager = Arc::clone(&manager);
+            tokio::spawn(async move {
+                if let Err(error) = manager.stop(Some(reason)).await {
+                    tracing::error!(error = format!("{error:#}"), "idle auto-stop failed");
+                }
+            });
+            return;
+        }
+    }
+}
+
+/// The server's options: the fixed loopback setup plus the user's settings.
+pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Options {
+    let mut options = paths.server_options();
+    options.game_host = Some(GAME_HOST.into());
+    options.asset_url = Some(ASSET_URL.into());
+    options.http_listen = format!("127.0.0.1:{HTTP_PORT}");
+    options.game_listen = format!("127.0.0.1:{GAME_PORT}");
+    options.no_dump = !settings.captures;
+    options.cash = settings.cash;
+    options.diamonds = settings.diamonds;
+    options.dev_friends = settings.dev_friends;
+    options.log_level = Some(settings.log_level.as_str().into());
+    options
+}
+
+/// Fail clearly when another app holds one of the fixed ports.
+fn check_port(port: u16, what: &str) -> Result<()> {
+    match std::net::TcpListener::bind(("127.0.0.1", port)) {
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => bail!(
+            "Port {port} ({what}) is already in use, probably by another app running a server. The game only connects to port {GAME_PORT} with HTTP on {HTTP_PORT}, so stop that app and try again."
+        ),
+        Err(e) => Err(e).with_context(|| format!("checking port {port}")),
+    }
+}
+
+fn describe_start_error(error: &anyhow::Error) -> String {
+    let in_use = error.chain().any(|cause| {
+        cause
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|e| e.kind() == std::io::ErrorKind::AddrInUse)
+    });
+    if in_use {
+        format!(
+            "Port {GAME_PORT} or {HTTP_PORT} is already in use by another app. Stop it and try again. ({error:#})"
+        )
+    } else {
+        format!("{error:#}")
+    }
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::platform::mock::Mock;
+
+    #[test]
+    fn options_use_the_fixed_loopback_setup() {
+        let paths = Paths::new("/files", "/cache");
+        let settings = ServerSettings {
+            captures: false,
+            cash: Some(500),
+            dev_friends: true,
+            ..Default::default()
+        };
+        let options = server_options(&paths, &settings);
+        assert_eq!(options.game_host.as_deref(), Some("127.0.0.1"));
+        assert_eq!(options.asset_url.as_deref(), Some(ASSET_URL));
+        assert_eq!(options.game_listen, "127.0.0.1:9339");
+        assert_eq!(options.http_listen, "127.0.0.1:8080");
+        assert!(options.no_dump);
+        assert_eq!(options.cash, Some(500));
+        assert!(options.dev_friends);
+        assert!(options.resources_dir.starts_with("/files/server"));
+        assert!(options.key_file.starts_with("/files/server"));
+        assert!(!server_options(&paths, &ServerSettings { captures: true, ..Default::default() }).no_dump);
+    }
+
+    #[tokio::test]
+    async fn start_without_resources_fails_readably() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::new(dir.path().join("files"), dir.path().join("cache"));
+        let mock = Arc::new(Mock::default());
+        let manager = ServerManager::new(mock.clone());
+        let error = manager
+            .start(&paths, &ServerSettings::default(), None, Arc::new(|| None))
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("Generate resources"));
+        assert!(matches!(manager.status().state, ServerState::Failed { .. }));
+        // The service was never started, and stopping is a no-op.
+        assert!(!mock.calls().iter().any(|c| c.starts_with("start_service")));
+        manager.stop(None).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_changed_server_key_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::new(dir.path().join("files"), dir.path().join("cache"));
+        std::fs::create_dir_all(paths.resources_dir()).unwrap();
+        let manager = ServerManager::new(Arc::new(Mock::default()));
+        let error = manager
+            .start(&paths, &ServerSettings::default(), Some("00"), Arc::new(|| None))
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("server key no longer matches"));
+    }
+
+    #[test]
+    fn port_in_use_is_reported() {
+        let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = held.local_addr().unwrap().port();
+        let error = check_port(port, "test").unwrap_err();
+        assert!(error.to_string().contains("already in use"));
+    }
+}

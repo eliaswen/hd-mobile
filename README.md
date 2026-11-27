@@ -1,0 +1,190 @@
+# hd-mobile
+
+An Android app that lets one person play *Hay Day* **1.43.150 (build 1598)**
+against a private server running on the same phone. It patches the APK you
+supply, installs the patched game, and runs
+[hd-server](https://github.com/eliaswen/hd-server) in the background, all on
+the phone, with no computer needed after the app is installed.
+
+This is a research and preservation project for sideloading only. It is
+**not affiliated with, endorsed by or sponsored by Supercell**, and it
+contains no part of the game. Read the [legal notice](LEGAL.md) before using
+it.
+
+## What it does
+
+1. **Setup wizard.** Each step is remembered across restarts and can be
+   redone later.
+   1. *Pick the APK* with the system file picker. The app checks that it is
+      Hay Day 1.43.150 (build 1598) with a game library for one of this
+      device's ABIs. Split APKs (`.apks`, `.xapk`) are not supported.
+   2. *Generate resources*: [hd-dumper](https://github.com/eliaswen/hd-dumper)
+      extracts the server's data tables from the APK.
+   3. *Patch*: [hd-patcher](https://github.com/eliaswen/hd-patcher) points
+      the game at `127.0.0.1`, embeds the server's key and signs the APK with
+      a key that belongs to this install.
+   4. *Install* through Android's package installer. An original (or
+      otherwise signed) Hay Day must be uninstalled first, through the
+      system's own dialog, which deletes its local data; the app never
+      uninstalls anything silently.
+2. **Home**: one Play/Stop button for the server, its status, and whether
+   the installed game is the patched one. Start the server, then open Hay
+   Day yourself.
+3. **Log**: the app's and the server's log, with a level filter and export.
+4. **Settings**: idle auto-stop, captures, log level, starting cash and
+   diamonds for new accounts, development friends; tool versions and
+   re-running outdated steps; backup and restore; legal notice and licences.
+
+## Install
+
+Download `hd-mobile-<version>.apk` from the
+[releases](https://github.com/eliaswen/hd-mobile/releases) and install it
+(allow your browser or file manager to install unknown apps). It needs
+Android 7.0 (API 24) or newer, on arm64-v8a or x86_64.
+
+You also need the Hay Day 1.43.150 (build 1598) APK, as a single `.apk`, for
+your device's ABI: `arm64-v8a` for almost every phone, or `x86` for x86
+emulators that run 32-bit apps.
+
+**Back up after setup** (Settings → Backup). The patched game is signed with a
+key created by this install, and the server has a key of its own. If you
+reinstall hd-mobile or clear its data without a backup, both keys are new:
+the game must be uninstalled (losing its local data), patched and installed
+again, and the server's accounts are gone. A backup holds both keys, the
+keystore password, the accounts and the settings, optionally encrypted with a
+passphrase. To restore on a fresh install, import the backup before running
+setup.
+
+## How it works
+
+Everything runs in one Android process:
+
+- **Rust does all the work.** The Tauri backend in [`src-tauri`](src-tauri)
+  links hd-patcher, hd-dumper and hd-server as libraries. Patching and
+  dumping run on blocking threads and report progress to the UI as events;
+  the server runs on Tauri's Tokio runtime.
+- **A thin Kotlin plugin** in
+  [`plugins/tauri-plugin-hd-android`](plugins/tauri-plugin-hd-android)
+  reaches the Android APIs that have no Rust route: a foreground service
+  (type `specialUse`) that keeps the process alive while the server runs,
+  the `PackageInstaller` session and the uninstall dialog, the installed
+  game's signing certificate, and `Build.SUPPORTED_ABIS`. It makes no
+  decisions. Files are picked and saved with the Tauri dialog and fs plugins.
+- **The game talks to the server over loopback.** It is patched with host
+  `127.0.0.1`, game port **9339**, bootstrap URL `http://127.0.0.1:8080`,
+  the server's public key, and the local-range filter disabled. The arm64
+  client always uses port 9339, so both ports are fixed; if another app
+  holds one of them, the server does not start and says so.
+- **Storage** is app-private: `files/server/` holds the server's resources,
+  accounts and key; `files/signing.p12` the signing keystore, whose random
+  password is in `files/signing.password`; `files/settings.json` the settings
+  and what each setup step recorded (versioned, with migrations). The picked
+  and patched APKs live in the cache until setup is done.
+- **Logging**: one `tracing` subscriber feeds a ring buffer of the last 5000
+  lines, which the Log tab streams, and logcat (tag `hd-mobile`).
+
+## Limits
+
+- Only Hay Day 1.43.150 (build 1598), single APKs, arm64-v8a and x86.
+- The server is [experimental](https://github.com/eliaswen/hd-server#readme);
+  see its documentation for what gameplay works.
+- hd-server 0.2.0 does not report open connections or client activity, so
+  the Home screen shows them as "not reported" and **the idle auto-stop
+  cannot fire yet**. The timer is in place and starts working once the
+  server exposes that information.
+- The x86 build of the game sometimes crashes inside its own `libg.so`;
+  opening it again fixes it. The app says so on the Home screen.
+- Android may still stop the app under heavy memory pressure, even with the
+  foreground service. Android 13+ asks for permission to show the server's
+  notification; the server runs either way.
+- On Android 14 and newer, Google Play Protect may block the patched game as
+  "built for an older version of Android" (Hay Day 1.43.150 targets API 28).
+  *More details → Install anyway* installs it; the install step says so.
+- The app does not launch Hay Day; open it yourself after starting the server.
+
+## Build
+
+Requirements: Rust (stable, with the `aarch64-linux-android` and
+`x86_64-linux-android` targets), Node 22, a JDK (17 or newer), the Android
+SDK and an NDK (r28 or newer, for 16 KiB page alignment).
+
+```sh
+npm ci
+export ANDROID_HOME=~/Android/Sdk NDK_HOME=~/Android/Sdk/ndk/<version>
+npm run tauri -- android build --apk --target aarch64 --target x86_64
+```
+
+The universal APK is written to
+`src-tauri/gen/android/app/build/outputs/apk/universal/release/`. Without a
+release key (below) it is unsigned. For UI work, `npm run tauri dev` runs the
+app on the desktop, where the Android-only actions report "This only works on
+Android".
+
+Tests and checks:
+
+```sh
+cargo test --workspace
+cargo clippy --workspace --all-targets
+npm run check
+npm run lint
+```
+
+The Rust tests cover the setup state transitions, settings migration, the
+backup round trip (plain and encrypted), the idle-stop timer and the install
+flow against a mock of the Android side.
+
+The three hd-* crates are Cargo git dependencies pinned to release tags in
+[`src-tauri/Cargo.toml`](src-tauri/Cargo.toml); Settings → Updates shows the
+versions in the build.
+
+## Release signing
+
+Pushing a commit whose subject is `Release x.y.z` (with that version in both
+`src-tauri/Cargo.toml` and `package.json`) makes the
+[workflow](.github/workflows/ci.yml) build, sign and publish the APK. Users
+can only update hd-mobile in place if every release is signed with the same
+key, so create it once and keep a copy somewhere safe:
+
+```sh
+keytool -genkeypair -keystore hd-mobile-release.jks -alias hd-mobile \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then add these repository secrets (Settings → Secrets and variables →
+Actions):
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 hd-mobile-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | `hd-mobile` |
+| `ANDROID_KEY_PASSWORD` | the key password (if different from the keystore's) |
+
+To sign a local build, create `src-tauri/gen/android/keystore.properties`
+(it is git-ignored):
+
+```properties
+storeFile=/absolute/path/to/hd-mobile-release.jks
+storePassword=...
+keyAlias=hd-mobile
+keyPassword=...
+```
+
+This key signs hd-mobile itself. The key the app signs the *game* with is
+different: it is created on the phone and lives only in the app's storage
+and your backups.
+
+## AI Usage
+
+This project was almost exclusively written by AI, including code, comments and
+documentation. I reviewed everything, but since some people are uncomfortable
+with AI-written code, I'm pointing it out.
+
+### Details
+
+- Claude Opus 5.5: the app, the Kotlin plugin, tests and documentation
+- Human: specification, review and testing
+
+## License
+
+[MIT](LICENSE)

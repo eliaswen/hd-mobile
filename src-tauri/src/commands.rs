@@ -1,0 +1,546 @@
+//! The commands the UI calls. Each failure is logged in full and returned as
+//! a readable message.
+
+use std::io::Write;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use anyhow::{Context, Result, anyhow, bail};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
+
+use crate::app::App;
+use crate::backup;
+use crate::logging::LogLine;
+use crate::server::ServerStatus;
+use crate::settings::ServerSettings;
+use crate::setup::{ApkVerdict, Files, GameStatus, Outdated, PatchRecord, ResourcesRecord, SetupRecords, Step};
+use crate::steps::{self, DUMPER_VERSION, Forward, InstallOutcome, PATCHER_VERSION, SERVER_VERSION, Sink};
+
+type CmdResult<T> = std::result::Result<T, String>;
+
+/// Log the whole error chain and hand the UI a readable message.
+fn fail(context: &str, error: anyhow::Error) -> String {
+    tracing::error!(error = format!("{error:#}"), "{context}");
+    format!("{error:#}")
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| anyhow!("the task stopped unexpectedly: {e}"))?
+}
+
+fn progress_sink<R: Runtime>(app: &AppHandle<R>) -> Sink {
+    let app = app.clone();
+    Arc::new(move |event| {
+        let _ = app.emit("setup-progress", event);
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Versions {
+    app: &'static str,
+    patcher: &'static str,
+    dumper: &'static str,
+    server: &'static str,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    versions: Versions,
+    is_android: bool,
+    device_abis: Vec<String>,
+    device_abis_error: Option<String>,
+    settings_error: Option<String>,
+}
+
+#[tauri::command]
+pub async fn app_info(state: State<'_, App>) -> CmdResult<AppInfo> {
+    let (device_abis, device_abis_error) = match state.platform.supported_abis() {
+        Ok(abis) => (abis, None),
+        Err(e) => (Vec::new(), Some(format!("{e:#}"))),
+    };
+    Ok(AppInfo {
+        versions: Versions {
+            app: env!("CARGO_PKG_VERSION"),
+            patcher: PATCHER_VERSION,
+            dumper: DUMPER_VERSION,
+            server: SERVER_VERSION,
+        },
+        is_android: state.platform.is_android(),
+        device_abis,
+        device_abis_error,
+        settings_error: state.settings_error.clone(),
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupView {
+    step: Step,
+    records: SetupRecords,
+    files: Files,
+    outdated: Outdated,
+    server_running: bool,
+}
+
+async fn setup_view(state: &App) -> SetupView {
+    let records = state.settings().setup;
+    let files = state.files();
+    SetupView {
+        step: records.next_step(files),
+        outdated: records.outdated(DUMPER_VERSION, PATCHER_VERSION),
+        records,
+        files,
+        server_running: state.server.is_running().await,
+    }
+}
+
+#[tauri::command]
+pub async fn setup_state(state: State<'_, App>) -> CmdResult<SetupView> {
+    Ok(setup_view(&state).await)
+}
+
+#[tauri::command]
+pub async fn redo_step(state: State<'_, App>, step: Step) -> CmdResult<SetupView> {
+    state
+        .update(|s| s.setup.redo(step))
+        .map_err(|e| fail("redo step", e))?;
+    tracing::info!(?step, "step will run again");
+    Ok(setup_view(&state).await)
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum PickOutcome {
+    Cancelled,
+    Checked { verdict: ApkVerdict },
+}
+
+fn device_abis(state: &App) -> Result<Vec<String>> {
+    if state.platform.is_android() {
+        state.platform.supported_abis()
+    } else {
+        // Desktop UI work: accept every ABI the patcher knows.
+        Ok(vec!["arm64-v8a".into(), "x86".into()])
+    }
+}
+
+/// The last path segment, for display.
+fn display_name(path: &FilePath) -> String {
+    let text = match path {
+        FilePath::Path(p) => return p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        // Document ids are percent-encoded paths such as
+        // `raw%3A%2Fstorage%2F...%2Fhayday.apk`: decode, then take the tail.
+        FilePath::Url(u) => percent_decode(u.path()),
+    };
+    text.rsplit(['/', ':']).next().unwrap_or(&text).to_string()
+}
+
+fn percent_decode(s: &str) -> String {
+    fn hex(b: u8) -> Option<u8> {
+        (b as char).to_digit(16).map(|d| d as u8)
+    }
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2]))
+        {
+            out.push(hi << 4 | lo);
+            i += 3;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[tauri::command]
+pub async fn pick_apk<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<PickOutcome> {
+    let _busy = state.begin("Pick the APK").map_err(|e| fail("pick", e))?;
+    let abis = device_abis(&state).map_err(|e| fail("device ABIs", e))?;
+    let dialog_app = app.clone();
+    let picked = blocking(move || {
+        Ok(dialog_app
+            .dialog()
+            .file()
+            .add_filter("Android app (APK)", &["apk"])
+            .blocking_pick_file())
+    })
+    .await
+    .map_err(|e| fail("file picker", e))?;
+    let Some(picked) = picked else {
+        return Ok(PickOutcome::Cancelled);
+    };
+    let name = match &picked {
+        FilePath::Url(url) => state.platform.display_name(url.as_str()),
+        FilePath::Path(_) => None,
+    }
+    .unwrap_or_else(|| display_name(&picked));
+    tracing::info!(%name, "APK picked");
+    let dest = state.paths.picked_apk();
+    let sink = progress_sink(&app);
+    let fs_app = app.clone();
+    let result = blocking(move || {
+        let mut options = OpenOptions::new();
+        options.read(true);
+        let file = fs_app
+            .fs()
+            .open(picked, options)
+            .context("opening the picked file")?;
+        let size = file.metadata().ok().map(|m| m.len()).filter(|n| *n > 0);
+        let mut forward = Forward::new("copy", sink);
+        forward.message("Copying the APK into the app's storage");
+        let copied = steps::copy_apk(file, size, &dest, &mut forward)?;
+        forward.message("Checking the APK");
+        let verdict = steps::inspect(&dest, &abis);
+        if !matches!(verdict, ApkVerdict::Supported { .. }) {
+            let _ = std::fs::remove_file(&dest);
+        }
+        Ok((copied, verdict))
+    })
+    .await;
+    let (size, verdict) = result.map_err(|e| fail("pick APK", e))?;
+    tracing::info!(?verdict, "APK checked");
+    if let Some(record) = steps::picked_record(name, size, &verdict) {
+        state
+            .update(|s| s.setup.picked(record))
+            .map_err(|e| fail("save", e))?;
+    }
+    Ok(PickOutcome::Checked { verdict })
+}
+
+#[tauri::command]
+pub async fn run_resources<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<ResourcesRecord> {
+    let _busy = state.begin("Generate resources").map_err(|e| fail("resources", e))?;
+    if state.server.is_running().await {
+        return Err(fail(
+            "resources",
+            anyhow!("Stop the server first: it is using the resources."),
+        ));
+    }
+    let apk = state.paths.picked_apk();
+    if state.settings().setup.apk.is_none() || !apk.is_file() {
+        return Err(fail("resources", anyhow!("Pick the APK first.")));
+    }
+    let paths = state.paths.clone();
+    let sink = progress_sink(&app);
+    let record = blocking(move || steps::resources(&paths, &apk, &mut Forward::new("resources", sink)))
+        .await
+        .map_err(|e| fail("generate resources", e))?;
+    state
+        .update(|s| s.setup.resources_done(record.clone()))
+        .map_err(|e| fail("save", e))?;
+    finish_if_done(&state);
+    Ok(record)
+}
+
+#[tauri::command]
+pub async fn run_patch<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<PatchRecord> {
+    let _busy = state.begin("Patch").map_err(|e| fail("patch", e))?;
+    let apk = state.paths.picked_apk();
+    let Some(picked) = state.settings().setup.apk.filter(|_| apk.is_file()) else {
+        return Err(fail("patch", anyhow!("Pick the APK first.")));
+    };
+    let paths = state.paths.clone();
+    let sink = progress_sink(&app);
+    let record = blocking(move || steps::patch(&paths, &apk, picked.abis, &mut Forward::new("patch", sink)))
+        .await
+        .map_err(|e| fail("patch", e))?;
+    state
+        .update(|s| s.setup.patched(record.clone()))
+        .map_err(|e| fail("save", e))?;
+    Ok(record)
+}
+
+/// Clear the cached APKs once every step is done.
+fn finish_if_done(state: &App) {
+    let records = state.settings().setup;
+    if records.next_step(state.files()) == Step::Done && records.apk.is_some() {
+        if let Err(e) = state.update(|s| s.setup.finish()) {
+            tracing::warn!(error = format!("{e:#}"), "could not record the finished setup");
+        }
+        state.clean_cache();
+    }
+}
+
+#[tauri::command]
+pub async fn install_game(state: State<'_, App>) -> CmdResult<InstallOutcome> {
+    let _busy = state.begin("Install").map_err(|e| fail("install", e))?;
+    let Some(patch) = state.settings().setup.patch else {
+        return Err(fail("install", anyhow!("Patch the APK first.")));
+    };
+    let platform = Arc::clone(&state.platform);
+    let paths = state.paths.clone();
+    let cancel = Arc::clone(&state.install_cancel);
+    let outcome = blocking(move || {
+        steps::install(
+            &*platform,
+            &paths,
+            &patch.certificate_sha256,
+            &patch.patcher_version,
+            &cancel,
+            Duration::from_millis(500),
+        )
+    })
+    .await
+    .map_err(|e| fail("install", e))?;
+    tracing::info!(?outcome, "install");
+    if let InstallOutcome::Installed { record } = &outcome {
+        state
+            .update(|s| s.setup.installed(record.clone()))
+            .map_err(|e| fail("save", e))?;
+        finish_if_done(&state);
+    }
+    Ok(outcome)
+}
+
+#[tauri::command]
+pub fn cancel_install(state: State<'_, App>) {
+    state.install_cancel.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+pub async fn request_uninstall(state: State<'_, App>) -> CmdResult<()> {
+    state
+        .platform
+        .request_uninstall(crate::setup::GAME_PACKAGE)
+        .map_err(|e| fail("uninstall", e))
+}
+
+#[tauri::command]
+pub async fn open_install_permission(state: State<'_, App>) -> CmdResult<()> {
+    state
+        .platform
+        .open_install_permission_settings()
+        .map_err(|e| fail("install permission", e))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameView {
+    status: GameStatus,
+    version_name: Option<String>,
+    /// The keystore's certificate, once one exists.
+    certificate: Option<String>,
+}
+
+#[tauri::command]
+pub async fn game_status(state: State<'_, App>) -> CmdResult<GameView> {
+    let paths = state.paths.clone();
+    let certificate = blocking(move || crate::signing::certificate(&paths))
+        .await
+        .map_err(|e| fail("signing certificate", e))?;
+    let info = state
+        .platform
+        .package_info(crate::setup::GAME_PACKAGE)
+        .map_err(|e| fail("game status", e))?;
+    let status = crate::setup::classify_game(info.installed, &info.certificates, certificate.as_deref());
+    Ok(GameView {
+        status,
+        version_name: info.version_name,
+        certificate,
+    })
+}
+
+#[tauri::command]
+pub async fn server_start(state: State<'_, App>) -> CmdResult<()> {
+    let settings = state.settings();
+    let patched_key = settings.setup.patch.as_ref().map(|p| p.server_key.clone());
+    state
+        .server
+        .start(&state.paths, &settings.server, patched_key.as_deref(), state.idle_limit())
+        .await
+        .map_err(|e| format!("{e:#}"))
+}
+
+#[tauri::command]
+pub async fn server_stop(state: State<'_, App>) -> CmdResult<()> {
+    state.server.stop(None).await.map_err(|e| fail("stop", e))
+}
+
+#[tauri::command]
+pub fn server_status(state: State<'_, App>) -> ServerStatus {
+    state.server.status()
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, App>) -> ServerSettings {
+    state.settings().server
+}
+
+#[tauri::command]
+pub fn update_settings(state: State<'_, App>, server: ServerSettings) -> CmdResult<ServerSettings> {
+    server.validate().map_err(|e| fail("settings", e))?;
+    let level = server.log_level;
+    state
+        .update(|s| s.server = server.clone())
+        .map_err(|e| fail("settings", e))?;
+    state.log_control.set_level(level);
+    tracing::info!(?server, "settings saved");
+    Ok(server)
+}
+
+#[tauri::command]
+pub fn logs_since(state: State<'_, App>, from: u64) -> Vec<LogLine> {
+    state.logs.since(from)
+}
+
+/// Ask where to save and write `data` there. False when the user cancelled.
+async fn save_as<R: Runtime>(app: &AppHandle<R>, name: String, filter: (&'static str, &'static [&'static str]), data: Vec<u8>) -> Result<bool> {
+    let dialog_app = app.clone();
+    let target = blocking(move || {
+        Ok(dialog_app
+            .dialog()
+            .file()
+            .set_file_name(name)
+            .add_filter(filter.0, filter.1)
+            .blocking_save_file())
+    })
+    .await?;
+    let Some(target) = target else {
+        return Ok(false);
+    };
+    let fs_app = app.clone();
+    blocking(move || {
+        let mut options = OpenOptions::new();
+        options.read(false).write(true).create(true).truncate(true);
+        let mut file = fs_app.fs().open(target, options).context("opening the destination")?;
+        file.write_all(&data).context("writing the file")?;
+        file.sync_all().ok();
+        Ok(true)
+    })
+    .await
+}
+
+fn date_stamp() -> String {
+    // Days since the epoch to a civil date (UTC), without a date library.
+    let days = (crate::logging::now_millis() / 86_400_000) as i64;
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+#[tauri::command]
+pub async fn export_logs<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<bool> {
+    let mut text = format!("hd-mobile {} log, saved {} (times UTC)\n", env!("CARGO_PKG_VERSION"), date_stamp());
+    for line in state.logs.since(0) {
+        text.push_str(&line.to_text());
+        text.push('\n');
+    }
+    save_as(&app, format!("hd-mobile-log-{}.txt", date_stamp()), ("Text", &["txt"]), text.into_bytes())
+        .await
+        .map_err(|e| fail("export log", e))
+}
+
+#[tauri::command]
+pub async fn backup_export<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, App>,
+    passphrase: Option<String>,
+) -> CmdResult<Option<backup::Contents>> {
+    let _busy = state.begin("Backup").map_err(|e| fail("backup", e))?;
+    let paths = state.paths.clone();
+    let settings = state.settings();
+    let encrypted = passphrase.is_some();
+    let (data, contents) = blocking(move || backup::export(&paths, &settings, passphrase.as_deref()))
+        .await
+        .map_err(|e| fail("backup", e))?;
+    let name = if encrypted {
+        format!("hd-mobile-backup-{}.zip.age", date_stamp())
+    } else {
+        format!("hd-mobile-backup-{}.zip", date_stamp())
+    };
+    let filter: (&'static str, &'static [&'static str]) = if encrypted {
+        ("Encrypted backup", &["age"])
+    } else {
+        ("Backup", &["zip"])
+    };
+    let saved = save_as(&app, name, filter, data)
+        .await
+        .map_err(|e| fail("backup", e))?;
+    if saved {
+        tracing::info!(encrypted, ?contents, "backup exported");
+    }
+    Ok(saved.then_some(contents))
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum BackupPick {
+    Cancelled,
+    Picked { encrypted: bool },
+}
+
+#[tauri::command]
+pub async fn backup_pick<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<BackupPick> {
+    let _busy = state.begin("Restore").map_err(|e| fail("restore", e))?;
+    let dialog_app = app.clone();
+    let picked = blocking(move || Ok(dialog_app.dialog().file().blocking_pick_file()))
+        .await
+        .map_err(|e| fail("file picker", e))?;
+    let Some(picked) = picked else {
+        return Ok(BackupPick::Cancelled);
+    };
+    let dest = state.paths.pending_import();
+    let fs_app = app.clone();
+    let encrypted = blocking(move || {
+        let mut options = OpenOptions::new();
+        options.read(true);
+        let mut file = fs_app.fs().open(picked, options).context("opening the backup")?;
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut file, &mut data).context("reading the backup")?;
+        if data.len() > 512 << 20 {
+            bail!("This file is too large to be an hd-mobile backup.");
+        }
+        crate::settings::write_atomic(&dest, &data)?;
+        Ok(backup::is_encrypted(&data))
+    })
+    .await
+    .map_err(|e| fail("restore", e))?;
+    Ok(BackupPick::Picked { encrypted })
+}
+
+#[tauri::command]
+pub async fn backup_import(state: State<'_, App>, passphrase: Option<String>) -> CmdResult<backup::Contents> {
+    let _busy = state.begin("Restore").map_err(|e| fail("restore", e))?;
+    if state.server.is_running().await {
+        return Err(fail("restore", anyhow!("Stop the server before restoring a backup.")));
+    }
+    let paths = state.paths.clone();
+    let (settings, contents) = blocking(move || {
+        let data = std::fs::read(paths.pending_import()).context("The picked backup is gone; pick it again.")?;
+        let restore = backup::read(&data, passphrase.as_deref())?;
+        let contents = restore.contents.clone();
+        let settings = restore.apply(&paths)?;
+        let _ = std::fs::remove_file(paths.pending_import());
+        Ok((settings, contents))
+    })
+    .await
+    .map_err(|e| fail("restore", e))?;
+    state.replace_settings(settings);
+    tracing::info!(?contents, "backup restored");
+    Ok(contents)
+}
+
+#[tauri::command]
+pub fn backup_discard(state: State<'_, App>) {
+    let _ = std::fs::remove_file(state.paths.pending_import());
+}

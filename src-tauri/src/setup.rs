@@ -1,0 +1,546 @@
+//! The setup wizard as data: what each step recorded, which step comes next,
+//! and how a picked APK and the installed game are classified. Everything
+//! here is pure; the runners that do the work live in `steps`.
+
+use serde::{Deserialize, Serialize};
+
+/// Hay Day's package name.
+pub const GAME_PACKAGE: &str = "com.supercell.hayday";
+
+/// SHA-256 of the certificate Supercell signs the Hay Day APK with.
+pub const ORIGINAL_CERTIFICATE: &str =
+    "2265e9019d3e0afc1a05531d14f4ff5346a323f7edd1f7221671b764c0cc1bab";
+
+/// Fixed connection settings the game is patched with; see the README.
+pub const GAME_HOST: &str = "127.0.0.1";
+pub const GAME_PORT: u16 = 9339;
+pub const HTTP_PORT: u16 = 8080;
+pub const BOOTSTRAP_URL: &str = "http://127.0.0.1:8080";
+pub const ASSET_URL: &str = "http://game-assets.haydaygame.com/";
+
+/// A wizard step, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Step {
+    Pick,
+    Resources,
+    Patch,
+    Install,
+    Done,
+}
+
+/// The APK copied into the cache for the steps that read it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedApk {
+    pub file_name: String,
+    pub size: u64,
+    /// ABIs of the APK's supported `libg.so` builds.
+    pub abis: Vec<String>,
+    pub picked_at: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourcesRecord {
+    pub dumper_version: String,
+    pub apk_sha256: String,
+    pub files: usize,
+    pub at: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PatchRecord {
+    pub patcher_version: String,
+    pub certificate_sha256: String,
+    /// The server public key the game was patched with, hex.
+    pub server_key: String,
+    pub abis: Vec<String>,
+    pub at: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallRecord {
+    pub patcher_version: String,
+    pub certificate_sha256: String,
+    pub at: u64,
+}
+
+/// What each finished step recorded. Stored in `settings.json`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SetupRecords {
+    pub apk: Option<PickedApk>,
+    pub resources: Option<ResourcesRecord>,
+    pub patch: Option<PatchRecord>,
+    pub install: Option<InstallRecord>,
+}
+
+/// Facts about files on disk that the records alone cannot tell.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Files {
+    pub picked_apk: bool,
+    pub patched_apk: bool,
+    pub resources: bool,
+}
+
+impl SetupRecords {
+    /// The step to show next.
+    ///
+    /// Resources and patching both read the picked APK, so a missing one is
+    /// asked for first. A patch whose APK is gone before it was installed
+    /// has to be redone.
+    pub fn next_step(&self, files: Files) -> Step {
+        let has_apk = self.apk.is_some() && files.picked_apk;
+        let needs_resources = self.resources.is_none() || !files.resources;
+        let needs_install = self.install.is_none();
+        let needs_patch = self.patch.is_none() || (needs_install && !files.patched_apk);
+        if needs_resources || needs_patch {
+            if !has_apk {
+                Step::Pick
+            } else if needs_resources {
+                Step::Resources
+            } else {
+                Step::Patch
+            }
+        } else if needs_install {
+            Step::Install
+        } else {
+            Step::Done
+        }
+    }
+
+    pub fn picked(&mut self, apk: PickedApk) {
+        self.apk = Some(apk);
+    }
+
+    pub fn resources_done(&mut self, record: ResourcesRecord) {
+        self.resources = Some(record);
+    }
+
+    /// A new patch has to be installed again.
+    pub fn patched(&mut self, record: PatchRecord) {
+        self.patch = Some(record);
+        self.install = None;
+    }
+
+    pub fn installed(&mut self, record: InstallRecord) {
+        self.install = Some(record);
+    }
+
+    /// Setup finished: the cached APKs are no longer needed.
+    pub fn finish(&mut self) {
+        self.apk = None;
+    }
+
+    /// Forget a step's result so the wizard runs it again.
+    pub fn redo(&mut self, step: Step) {
+        match step {
+            Step::Pick => self.apk = None,
+            Step::Resources => self.resources = None,
+            Step::Patch => {
+                self.patch = None;
+                self.install = None;
+            }
+            Step::Install => self.install = None,
+            Step::Done => {}
+        }
+    }
+
+    /// Steps whose recorded tool version differs from this build's.
+    pub fn outdated(&self, dumper: &str, patcher: &str) -> Outdated {
+        Outdated {
+            resources: self
+                .resources
+                .as_ref()
+                .is_some_and(|r| r.dumper_version != dumper),
+            patch: self
+                .patch
+                .as_ref()
+                .is_some_and(|p| p.patcher_version != patcher),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Outdated {
+    pub resources: bool,
+    pub patch: bool,
+}
+
+/// `Abi` as Android names it.
+pub fn abi_name(abi: hd_patcher::Abi) -> &'static str {
+    match abi {
+        hd_patcher::Abi::Arm64 => "arm64-v8a",
+        hd_patcher::Abi::X86 => "x86",
+    }
+}
+
+/// What the picked APK is, from `hd_patcher::inspect`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ApkVerdict {
+    /// Not an APK, or no game library in it.
+    NotHayDay { reason: String },
+    /// Hay Day, but not version 1.43.150 (build 1598).
+    Unsupported { libraries: Vec<String> },
+    /// Supported, but for none of this device's ABIs.
+    NoDeviceAbi {
+        apk_abis: Vec<String>,
+        device_abis: Vec<String>,
+    },
+    Supported { abis: Vec<String> },
+}
+
+pub fn classify_apk(
+    inspection: Result<hd_patcher::Inspection, String>,
+    device_abis: &[String],
+) -> ApkVerdict {
+    let inspection = match inspection {
+        Ok(inspection) => inspection,
+        Err(reason) => return ApkVerdict::NotHayDay { reason },
+    };
+    if inspection.libraries.is_empty() {
+        return ApkVerdict::NotHayDay {
+            reason: "the APK contains no lib/<abi>/libg.so".into(),
+        };
+    }
+    if !inspection.is_patchable() {
+        return ApkVerdict::Unsupported {
+            libraries: inspection
+                .libraries
+                .iter()
+                .map(|l| {
+                    let state = if l.supported { "supported" } else { "unknown build" };
+                    format!("{} ({state})", l.entry)
+                })
+                .collect(),
+        };
+    }
+    let apk_abis: Vec<String> = inspection
+        .libraries
+        .iter()
+        .filter_map(|l| l.abi.map(abi_name))
+        .map(str::to_string)
+        .collect();
+    let usable: Vec<String> = apk_abis
+        .iter()
+        .filter(|abi| device_abis.iter().any(|d| d == *abi))
+        .cloned()
+        .collect();
+    if usable.is_empty() {
+        ApkVerdict::NoDeviceAbi {
+            apk_abis,
+            device_abis: device_abis.to_vec(),
+        }
+    } else {
+        ApkVerdict::Supported { abis: usable }
+    }
+}
+
+/// Which Hay Day is installed, by its signing certificate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GameStatus {
+    Missing,
+    /// Signed by this app's key.
+    Patched,
+    /// Signed by Supercell.
+    Original,
+    /// Signed by someone else, e.g. hd-patcher on a computer.
+    Foreign,
+}
+
+pub fn classify_game(
+    installed: bool,
+    certificates: &[String],
+    own_certificate: Option<&str>,
+) -> GameStatus {
+    let has = |cert: &str| certificates.iter().any(|c| c.eq_ignore_ascii_case(cert));
+    if !installed {
+        GameStatus::Missing
+    } else if own_certificate.is_some_and(has) {
+        GameStatus::Patched
+    } else if has(ORIGINAL_CERTIFICATE) {
+        GameStatus::Original
+    } else {
+        GameStatus::Foreign
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hd_patcher::{Abi, Inspection, Library};
+
+    fn apk() -> PickedApk {
+        PickedApk {
+            file_name: "hayday.apk".into(),
+            size: 1,
+            abis: vec!["x86".into()],
+            picked_at: 0,
+        }
+    }
+    fn resources(version: &str) -> ResourcesRecord {
+        ResourcesRecord {
+            dumper_version: version.into(),
+            apk_sha256: "a".into(),
+            files: 1,
+            at: 0,
+        }
+    }
+    fn patch(version: &str) -> PatchRecord {
+        PatchRecord {
+            patcher_version: version.into(),
+            certificate_sha256: "c".into(),
+            server_key: "k".into(),
+            abis: vec!["x86".into()],
+            at: 0,
+        }
+    }
+    fn install() -> InstallRecord {
+        InstallRecord {
+            patcher_version: "1".into(),
+            certificate_sha256: "c".into(),
+            at: 0,
+        }
+    }
+    const ALL: Files = Files {
+        picked_apk: true,
+        patched_apk: true,
+        resources: true,
+    };
+
+    #[test]
+    fn fresh_setup_walks_every_step() {
+        let mut r = SetupRecords::default();
+        let mut files = Files::default();
+        assert_eq!(r.next_step(files), Step::Pick);
+
+        r.picked(apk());
+        files.picked_apk = true;
+        assert_eq!(r.next_step(files), Step::Resources);
+
+        r.resources_done(resources("1"));
+        files.resources = true;
+        assert_eq!(r.next_step(files), Step::Patch);
+
+        r.patched(patch("1"));
+        files.patched_apk = true;
+        assert_eq!(r.next_step(files), Step::Install);
+
+        r.installed(install());
+        assert_eq!(r.next_step(files), Step::Done);
+
+        r.finish();
+        files.picked_apk = false;
+        files.patched_apk = false;
+        assert_eq!(r.next_step(files), Step::Done);
+        assert_eq!(r.apk, None);
+    }
+
+    #[test]
+    fn steps_resume_from_records() {
+        let r = SetupRecords {
+            apk: Some(apk()),
+            resources: Some(resources("1")),
+            ..Default::default()
+        };
+        assert_eq!(r.next_step(ALL), Step::Patch);
+    }
+
+    #[test]
+    fn a_vanished_cached_apk_is_asked_for_again() {
+        let r = SetupRecords {
+            apk: Some(apk()),
+            ..Default::default()
+        };
+        let files = Files {
+            picked_apk: false,
+            ..ALL
+        };
+        assert_eq!(r.next_step(files), Step::Pick);
+    }
+
+    #[test]
+    fn missing_resources_on_disk_are_regenerated() {
+        let r = SetupRecords {
+            apk: None,
+            resources: Some(resources("1")),
+            patch: Some(patch("1")),
+            install: Some(install()),
+        };
+        let files = Files {
+            resources: false,
+            ..Files::default()
+        };
+        assert_eq!(r.next_step(files), Step::Pick);
+        let files = Files {
+            resources: false,
+            picked_apk: true,
+            ..Files::default()
+        };
+        let mut r = r;
+        r.picked(apk());
+        assert_eq!(r.next_step(files), Step::Resources);
+    }
+
+    #[test]
+    fn a_lost_patched_apk_before_install_means_patching_again() {
+        let r = SetupRecords {
+            apk: Some(apk()),
+            resources: Some(resources("1")),
+            patch: Some(patch("1")),
+            install: None,
+        };
+        let files = Files {
+            patched_apk: false,
+            ..ALL
+        };
+        assert_eq!(r.next_step(files), Step::Patch);
+    }
+
+    #[test]
+    fn redo_patch_also_needs_install() {
+        let mut r = SetupRecords {
+            apk: None,
+            resources: Some(resources("1")),
+            patch: Some(patch("1")),
+            install: Some(install()),
+        };
+        r.redo(Step::Patch);
+        assert_eq!(r.patch, None);
+        assert_eq!(r.install, None);
+        assert_eq!(r.resources, Some(resources("1")));
+        assert_eq!(r.next_step(Files::default()), Step::Pick);
+    }
+
+    #[test]
+    fn redo_resources_keeps_the_install() {
+        let mut r = SetupRecords {
+            apk: Some(apk()),
+            resources: Some(resources("1")),
+            patch: Some(patch("1")),
+            install: Some(install()),
+        };
+        r.redo(Step::Resources);
+        assert_eq!(r.next_step(ALL), Step::Resources);
+        r.resources_done(resources("2"));
+        assert_eq!(r.next_step(ALL), Step::Done);
+    }
+
+    #[test]
+    fn patching_clears_a_previous_install() {
+        let mut r = SetupRecords {
+            install: Some(install()),
+            ..Default::default()
+        };
+        r.patched(patch("2"));
+        assert_eq!(r.install, None);
+    }
+
+    #[test]
+    fn outdated_versions() {
+        let r = SetupRecords {
+            resources: Some(resources("0.2.0")),
+            patch: Some(patch("0.2.0")),
+            ..Default::default()
+        };
+        assert_eq!(r.outdated("0.2.0", "0.2.0"), Outdated::default());
+        assert_eq!(
+            r.outdated("0.3.0", "0.2.0"),
+            Outdated {
+                resources: true,
+                patch: false
+            }
+        );
+        assert_eq!(SetupRecords::default().outdated("x", "y"), Outdated::default());
+    }
+
+    fn lib(entry: &str, abi: Option<Abi>, supported: bool) -> Library {
+        Library {
+            entry: entry.into(),
+            abi,
+            sha256: "00".into(),
+            supported,
+        }
+    }
+    fn inspection(libraries: Vec<Library>) -> Result<Inspection, String> {
+        Ok(Inspection {
+            min_sdk: 21,
+            libraries,
+        })
+    }
+    fn abis(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn apk_classification() {
+        assert!(matches!(
+            classify_apk(Err("not a zip".into()), &abis(&["x86"])),
+            ApkVerdict::NotHayDay { .. }
+        ));
+        assert!(matches!(
+            classify_apk(inspection(vec![]), &abis(&["x86"])),
+            ApkVerdict::NotHayDay { .. }
+        ));
+        assert!(matches!(
+            classify_apk(
+                inspection(vec![lib("lib/x86/libg.so", Some(Abi::X86), false)]),
+                &abis(&["x86"])
+            ),
+            ApkVerdict::Unsupported { .. }
+        ));
+        assert!(matches!(
+            classify_apk(
+                inspection(vec![
+                    lib("lib/arm64-v8a/libg.so", Some(Abi::Arm64), true),
+                    lib("lib/armeabi-v7a/libg.so", None, false)
+                ]),
+                &abis(&["arm64-v8a"])
+            ),
+            ApkVerdict::Unsupported { .. }
+        ));
+        assert_eq!(
+            classify_apk(
+                inspection(vec![lib("lib/arm64-v8a/libg.so", Some(Abi::Arm64), true)]),
+                &abis(&["x86_64", "x86"])
+            ),
+            ApkVerdict::NoDeviceAbi {
+                apk_abis: abis(&["arm64-v8a"]),
+                device_abis: abis(&["x86_64", "x86"])
+            }
+        );
+        // An x86_64 device that also lists x86 runs the x86 build.
+        assert_eq!(
+            classify_apk(
+                inspection(vec![lib("lib/x86/libg.so", Some(Abi::X86), true)]),
+                &abis(&["x86_64", "x86"])
+            ),
+            ApkVerdict::Supported {
+                abis: abis(&["x86"])
+            }
+        );
+    }
+
+    #[test]
+    fn game_classification() {
+        let own = Some("abcd");
+        assert_eq!(classify_game(false, &[], own), GameStatus::Missing);
+        assert_eq!(
+            classify_game(true, &abis(&["ABCD"]), own),
+            GameStatus::Patched
+        );
+        assert_eq!(
+            classify_game(true, &abis(&[ORIGINAL_CERTIFICATE]), own),
+            GameStatus::Original
+        );
+        assert_eq!(classify_game(true, &abis(&["ffff"]), own), GameStatus::Foreign);
+        assert_eq!(classify_game(true, &abis(&["abcd"]), None), GameStatus::Foreign);
+    }
+}

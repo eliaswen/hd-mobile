@@ -1,0 +1,17 @@
+[package]
+name = "tauri-plugin-hd-android"
+version = "0.1.0"
+description = "Android APIs hd-mobile needs that have no Rust route: foreground service, package installer, signing certificates, ABIs."
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+links = "tauri-plugin-hd-android"
+
+[dependencies]
+tauri = "2"
+serde = { version = "1", features = ["derive"] }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

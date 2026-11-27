@@ -1,0 +1,144 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { app } from "./lib/state.svelte";
+  import Home from "./routes/Home.svelte";
+  import Setup from "./routes/Setup.svelte";
+  import Logs from "./routes/Logs.svelte";
+  import Settings from "./routes/Settings.svelte";
+  import icon from "../assets/icon.svg";
+
+  type Tab = "home" | "setup" | "logs" | "settings";
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "home", label: "Home" },
+    { id: "setup", label: "Setup" },
+    { id: "logs", label: "Log" },
+    { id: "settings", label: "Settings" },
+  ];
+
+  let tab = $state<Tab>("home");
+  let chosen = false;
+
+  onMount(() => {
+    void app.start();
+  });
+
+  // Open the wizard first until setup is done, unless the user picked a tab.
+  $effect(() => {
+    if (!chosen && app.setup) {
+      tab = app.setup.step === "done" ? "home" : "setup";
+    }
+  });
+
+  function go(next: Tab) {
+    chosen = true;
+    tab = next;
+  }
+</script>
+
+<div class="shell">
+  <header>
+    <img class="logo" src={icon} alt="" />
+    <span class="title">hd-mobile</span>
+    {#if app.server.state === "running"}
+      <span class="badge ok">Server on</span>
+    {/if}
+  </header>
+
+  <main>
+    {#if app.loadError}
+      <div class="notice error">{app.loadError}</div>
+    {/if}
+    {#if app.info?.settingsError}
+      <div class="notice error">
+        Settings could not be loaded, so changes are not saved: {app.info.settingsError}
+      </div>
+    {/if}
+    {#if tab === "home"}
+      <Home onsetup={() => go("setup")} />
+    {:else if tab === "setup"}
+      <Setup ondone={() => go("home")} onsettings={() => go("settings")} />
+    {:else if tab === "logs"}
+      <Logs />
+    {:else}
+      <Settings onsetup={() => go("setup")} />
+    {/if}
+  </main>
+
+  <nav>
+    {#each tabs as t (t.id)}
+      <button class:active={tab === t.id} onclick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}>
+        {t.label}
+        {#if t.id === "setup" && app.setup && app.setup.step !== "done"}
+          <span class="dot" aria-label="unfinished"></span>
+        {/if}
+      </button>
+    {/each}
+  </nav>
+</div>
+
+<style>
+  .shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: calc(env(safe-area-inset-top) + 0.8rem) 1rem 0.8rem;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    width: 28px;
+    height: 28px;
+  }
+  .title {
+    font-weight: 700;
+    flex: 1;
+  }
+  main {
+    flex: 1;
+    padding: 1rem 1rem 6rem;
+    max-width: 640px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav button {
+    flex: 1;
+    border: none;
+    background: none;
+    border-radius: 0;
+    color: var(--muted);
+    font-weight: 600;
+    padding: 0.9rem 0.25rem;
+    position: relative;
+  }
+  nav button.active {
+    color: var(--accent);
+    box-shadow: inset 0 3px 0 var(--accent);
+  }
+  .dot {
+    position: absolute;
+    top: 0.7rem;
+    margin-left: 0.2rem;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--warn);
+  }
+</style>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.eliaswen.hdmobile.android" >
+
+    <uses-sdk android:minSdkVersion="24" />
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!-- Package visibility (Android 11+): the only other app this one looks at. -->
+    <queries>
+        <package android:name="com.supercell.hayday" />
+    </queries>
+
+    <application>
+        <service
+            android:name="com.eliaswen.hdmobile.android.ServerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" >
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs a local game server on 127.0.0.1 for a game on the same device while the user plays." />
+        </service>
+
+        <receiver
+            android:name="com.eliaswen.hdmobile.android.InstallResultReceiver"
+            android:exported="false" />
+    </application>
+
+</manifest>

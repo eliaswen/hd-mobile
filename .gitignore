@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+# Local release signing (see README, "Release signing").
+keystore.properties
+*.jks
+*.keystore
+*.p12

@@ -1,0 +1,129 @@
+// App-wide reactive state, fed by commands and the Rust side's events.
+import { listen } from "@tauri-apps/api/event";
+import {
+  api,
+  errorText,
+  type AppInfo,
+  type GameView,
+  type LogLine,
+  type ProgressEvent,
+  type ServerStatus,
+  type SetupView,
+} from "./api";
+
+/** Lines the UI keeps; the Rust ring holds the same number. */
+const LOG_LIMIT = 5000;
+
+class AppState {
+  info = $state<AppInfo | null>(null);
+  setup = $state<SetupView | null>(null);
+  game = $state<GameView | null>(null);
+  gameError = $state<string | null>(null);
+  server = $state<ServerStatus>({
+    state: "stopped",
+    reason: null,
+    connections: null,
+    lastActivity: null,
+    idleStopIn: null,
+  });
+  logs = $state<LogLine[]>([]);
+  progress = $state<ProgressEvent[]>([]);
+  loadError = $state<string | null>(null);
+  #started = false;
+
+  async start() {
+    if (this.#started) return;
+    this.#started = true;
+    await listen<ServerStatus>("server-status", (e) => {
+      this.server = e.payload;
+    });
+    await listen<LogLine[]>("log-lines", (e) => this.#addLogs(e.payload));
+    await listen<ProgressEvent>("setup-progress", (e) => this.#addProgress(e.payload));
+    // Coming back from the installer, the uninstall dialog or Settings.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void this.refresh();
+    });
+    try {
+      this.info = await api.appInfo();
+      this.server = await api.serverStatus();
+      this.#addLogs(await api.logsSince(0));
+    } catch (error) {
+      this.loadError = errorText(error);
+    }
+    await this.refresh();
+  }
+
+  async refresh() {
+    try {
+      this.setup = await api.setupState();
+    } catch (error) {
+      this.loadError = errorText(error);
+    }
+    await this.refreshGame();
+  }
+
+  async refreshGame() {
+    try {
+      this.game = await api.gameStatus();
+      this.gameError = null;
+    } catch (error) {
+      this.gameError = errorText(error);
+    }
+  }
+
+  clearProgress() {
+    this.progress = [];
+  }
+
+  #addLogs(lines: LogLine[]) {
+    if (lines.length === 0) return;
+    const last = this.logs.at(-1)?.seq ?? -1;
+    const fresh = lines.filter((l) => l.seq > last);
+    if (fresh.length === 0) return;
+    const next = this.logs.concat(fresh);
+    this.logs = next.length > LOG_LIMIT ? next.slice(next.length - LOG_LIMIT) : next;
+  }
+
+  #addProgress(event: ProgressEvent) {
+    // Entries replace the previous entry of the same task: it is a counter.
+    const last = this.progress.at(-1);
+    if (event.kind === "entry" && last?.kind === "entry" && last.task === event.task) {
+      this.progress = [...this.progress.slice(0, -1), event];
+    } else {
+      this.progress = [...this.progress.slice(-200), event];
+    }
+  }
+}
+
+export const app = new AppState();
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+export function formatTime(millis: number): string {
+  return timeFormat.format(millis);
+}
+
+export function formatDate(millis: number): string {
+  return dateFormat.format(millis);
+}
+
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  const units = ["KiB", "MiB", "GiB"];
+  let v = n / 1024;
+  let u = 0;
+  while (v >= 1024 && u < units.length - 1) {
+    v /= 1024;
+    u++;
+  }
+  return `${v.toFixed(1)} ${units[u]}`;
+}
+
+export function ago(millis: number, now: number): string {
+  const s = Math.max(0, Math.round((now - millis) / 1000));
+  if (s < 60) return `${s}s ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  return `${Math.round(m / 60)} h ago`;
+}

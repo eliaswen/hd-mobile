@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="595" height="595" viewBox="0 0 595 595">
+  <title>Chicken with orange spots</title>
+  <defs>
+    <clipPath id="outline">
+      <rect width="595" height="595" rx="130" ry="130"/>
+    </clipPath>
+    <clipPath id="green-mark">
+      <ellipse cx="481" cy="110.5" rx="71" ry="80.5"/>
+    </clipPath>
+    <clipPath id="eye">
+      <ellipse cx="436.2" cy="302.6" rx="6.5" ry="8.1"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#outline)">
+    <path fill="#0bd179" d="M-1 -1H596V504H-1Z"/>
+
+    <g fill="#ff7f27">
+      <ellipse cx="102.5" cy="76" rx="9.5" ry="55"/>
+      <ellipse cx="135" cy="83.5" rx="8" ry="47.5"/>
+      <ellipse cx="157.5" cy="43.5" rx="8.5" ry="32.5"/>
+      <ellipse cx="185.5" cy="97.5" rx="9.5" ry="14.5"/>
+      <ellipse cx="227.5" cy="76.5" rx="18.5" ry="46.5"/>
+      <ellipse cx="264" cy="44" rx="13" ry="30"/>
+      <ellipse cx="110.5" cy="178.5" rx="9.5" ry="23.5"/>
+      <ellipse cx="175.5" cy="197" rx="51.5" ry="73"/>
+      <ellipse cx="242" cy="149" rx="10" ry="20"/>
+    </g>
+
+    <g fill="#ffc90e">
+      <ellipse cx="102.5" cy="77" rx="4.5" ry="37"/>
+      <ellipse cx="134.5" cy="81.5" rx="4.5" ry="26.5"/>
+      <ellipse cx="156.5" cy="41" rx="3.5" ry="19"/>
+      <ellipse cx="186.5" cy="96.5" rx="3.5" ry="6.5"/>
+      <ellipse cx="224.5" cy="73" rx="6.5" ry="30"/>
+      <ellipse cx="268" cy="49" rx="4" ry="9"/>
+      <ellipse cx="109" cy="174" rx="4" ry="13"/>
+      <ellipse cx="185" cy="201" rx="25" ry="46"/>
+      <ellipse cx="242.5" cy="148" rx="3.5" ry="7"/>
+    </g>
+
+    <g clip-path="url(#green-mark)">
+      <ellipse cx="481" cy="110.5" rx="71" ry="80.5" fill="#22b14c"/>
+      <path d="M414 126L548 127M499.5 33V189" fill="none" stroke="#b5e61d" stroke-width="5.5" stroke-linecap="round"/>
+    </g>
+
+    <path fill="#d6d6d6" d="M52 255Q52 252 56 252L135 446L67 459Z"/>
+    <path fill="#ffc90e" d="M470 291L582 329Q589 333 582 336L468 371Z"/>
+    <path fill="#ebebeb" d="M245 326C245 302 254 278 274 258C299 234 324 224 357 224C423 224 479 264 487 313C496 364 457 405 406 419C494 427 557 452 595 478V596H-1L0 501C49 449 166 413 310 412C271 397 245 365 245 326Z"/>
+
+    <g fill="#d91a21">
+      <ellipse cx="259" cy="278.5" rx="26" ry="26.5"/>
+      <ellipse cx="290.5" cy="229.5" rx="36.5" ry="33.5"/>
+      <ellipse cx="347" cy="205" rx="35" ry="33"/>
+      <ellipse cx="411.5" cy="222" rx="41" ry="35"/>
+      <ellipse cx="461.5" cy="252.5" rx="25.5" ry="31.5"/>
+    </g>
+
+    <g clip-path="url(#eye)">
+      <ellipse cx="436.2" cy="302.6" rx="6.5" ry="8.1" fill="#000"/>
+      <path d="M429 304.5H443M438.5 294V311" fill="none" stroke="#b5e61d" stroke-width="1"/>
+    </g>
+  </g>
+</svg>

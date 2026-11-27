@@ -1,0 +1,401 @@
+//! Backup archives: the signing keystore and its password, the server key,
+//! the accounts and the settings, in one zip. With a passphrase, the zip is
+//! encrypted with age (scrypt); without one it is written as is.
+//!
+//! Import checks everything before it touches a file, then swaps the new
+//! files in. Resources and APKs are not included: they come from the APK.
+
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read, Write};
+use std::path::{Component, Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
+
+use crate::paths::Paths;
+use crate::settings::{Settings, write_atomic};
+
+pub const FORMAT: u32 = 1;
+const AGE_MAGIC: &[u8] = b"age-encryption.org/v1";
+
+const SETTINGS: &str = "settings.json";
+const KEYSTORE: &str = "signing/signing.p12";
+const PASSWORD: &str = "signing/signing.password";
+const SERVER_KEY: &str = "server/server-key.bin";
+const ACCOUNTS: &str = "server/accounts/";
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Manifest {
+    format: u32,
+    app_version: String,
+    created: u64,
+}
+
+/// What an archive held, for the UI.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Contents {
+    pub keystore: bool,
+    pub server_key: bool,
+    pub accounts: usize,
+}
+
+/// Build the archive. `passphrase` encrypts it.
+pub fn export(paths: &Paths, settings: &Settings, passphrase: Option<&str>) -> Result<(Vec<u8>, Contents)> {
+    let mut entries: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let manifest = Manifest {
+        format: FORMAT,
+        app_version: env!("CARGO_PKG_VERSION").into(),
+        created: crate::logging::now_millis(),
+    };
+    entries.insert("manifest.json".into(), serde_json::to_vec_pretty(&manifest)?);
+    entries.insert(SETTINGS.into(), settings.to_json()?.into_bytes());
+    for (name, path) in [
+        (KEYSTORE, paths.signing_keystore()),
+        (PASSWORD, paths.signing_password()),
+        (SERVER_KEY, paths.server_key()),
+    ] {
+        match std::fs::read(&path) {
+            Ok(data) => {
+                entries.insert(name.into(), data);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+        }
+    }
+    let accounts = paths.accounts_dir();
+    let mut account_files = 0;
+    if accounts.is_dir() {
+        for file in walk(&accounts)? {
+            let relative = file.strip_prefix(&accounts)?;
+            let name = format!("{ACCOUNTS}{}", to_zip_name(relative)?);
+            entries.insert(name, std::fs::read(&file).with_context(|| format!("reading {}", file.display()))?);
+            account_files += 1;
+        }
+    }
+    let contents = Contents {
+        keystore: entries.contains_key(KEYSTORE),
+        server_key: entries.contains_key(SERVER_KEY),
+        accounts: account_files,
+    };
+
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .unix_permissions(0o600);
+    for (name, data) in &entries {
+        zip.start_file(name.as_str(), options)?;
+        zip.write_all(data)?;
+    }
+    let bytes = zip.finish()?.into_inner();
+    let bytes = match passphrase {
+        Some(passphrase) => encrypt(&bytes, passphrase)?,
+        None => bytes,
+    };
+    Ok((bytes, contents))
+}
+
+pub fn is_encrypted(data: &[u8]) -> bool {
+    data.starts_with(AGE_MAGIC)
+}
+
+fn encrypt(data: &[u8], passphrase: &str) -> Result<Vec<u8>> {
+    if passphrase.is_empty() {
+        bail!("the passphrase must not be empty");
+    }
+    let encryptor =
+        age::Encryptor::with_user_passphrase(age::secrecy::SecretString::from(passphrase.to_string()));
+    let mut out = Vec::new();
+    let mut writer = encryptor.wrap_output(&mut out).context("encrypting the backup")?;
+    writer.write_all(data)?;
+    writer.finish().context("encrypting the backup")?;
+    Ok(out)
+}
+
+fn decrypt(data: &[u8], passphrase: &str) -> Result<Vec<u8>> {
+    let decryptor = age::Decryptor::new(data).context("the backup's encryption header is damaged")?;
+    let identity = age::scrypt::Identity::new(age::secrecy::SecretString::from(passphrase.to_string()));
+    let mut reader = decryptor
+        .decrypt(std::iter::once(&identity as &dyn age::Identity))
+        .map_err(|e| match e {
+            age::DecryptError::DecryptionFailed | age::DecryptError::NoMatchingKeys => {
+                anyhow::anyhow!("Wrong passphrase.")
+            }
+            other => anyhow::anyhow!("decrypting the backup: {other}"),
+        })?;
+    let mut out = Vec::new();
+    reader.read_to_end(&mut out).context("decrypting the backup")?;
+    Ok(out)
+}
+
+/// A checked archive, ready to apply.
+pub struct Restore {
+    pub settings: Settings,
+    pub contents: Contents,
+    entries: BTreeMap<String, Vec<u8>>,
+}
+
+/// Decrypt (when needed), unpack and check an archive without writing anything.
+pub fn read(data: &[u8], passphrase: Option<&str>) -> Result<Restore> {
+    let plain;
+    let data = if is_encrypted(data) {
+        let passphrase = passphrase.context("This backup is encrypted; enter its passphrase.")?;
+        plain = decrypt(data, passphrase)?;
+        &plain[..]
+    } else {
+        data
+    };
+    let mut zip = zip::ZipArchive::new(Cursor::new(data)).context("This file is not an hd-mobile backup.")?;
+    let mut entries = BTreeMap::new();
+    for index in 0..zip.len() {
+        let mut file = zip.by_index(index)?;
+        if file.is_dir() {
+            continue;
+        }
+        let name = file.name()?.into_owned();
+        // Only names this app writes, and none that escape the target.
+        if file.enclosed_name().is_none() || name.contains('\\') {
+            bail!("the backup has an unsafe entry name: {name}");
+        }
+        let known = matches!(name.as_str(), "manifest.json" | SETTINGS | KEYSTORE | PASSWORD | SERVER_KEY)
+            || name.starts_with(ACCOUNTS);
+        if !known {
+            bail!("the backup has an unexpected entry: {name}");
+        }
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        entries.insert(name, bytes);
+    }
+    let manifest: Manifest = serde_json::from_slice(
+        entries.get("manifest.json").context("This file is not an hd-mobile backup (no manifest).")?,
+    )
+    .context("the backup manifest is damaged")?;
+    if manifest.format != FORMAT {
+        bail!(
+            "This backup uses format {}, but this version of the app reads format {FORMAT}.",
+            manifest.format
+        );
+    }
+    let settings_text = std::str::from_utf8(entries.get(SETTINGS).context("the backup has no settings")?)
+        .context("the backup's settings are not text")?;
+    let (settings, _) = Settings::from_json(settings_text).context("the backup's settings are invalid")?;
+
+    match (entries.get(KEYSTORE), entries.get(PASSWORD)) {
+        (Some(keystore), Some(password)) => {
+            let password = std::str::from_utf8(password).context("the keystore password is not text")?;
+            hd_patcher::signing::SigningKey::from_pkcs12(keystore, password.trim(), crate::signing::KEY_ALIAS)
+                .context("the backup's signing keystore does not open with its password")?;
+        }
+        (None, None) => {}
+        _ => bail!("the backup has a keystore without its password, or the other way round"),
+    }
+    if let Some(key) = entries.get(SERVER_KEY)
+        && key.len() != 32
+    {
+        bail!("the backup's server key is damaged");
+    }
+    let contents = Contents {
+        keystore: entries.contains_key(KEYSTORE),
+        server_key: entries.contains_key(SERVER_KEY),
+        accounts: entries.keys().filter(|k| k.starts_with(ACCOUNTS)).count(),
+    };
+    Ok(Restore {
+        settings,
+        contents,
+        entries,
+    })
+}
+
+impl Restore {
+    /// Replace the current files with the archive's. Files the archive does
+    /// not have (e.g. no keystore yet) are left alone, except the accounts,
+    /// which are replaced as a whole.
+    pub fn apply(self, paths: &Paths) -> Result<Settings> {
+        // Stage the accounts first, so a failure leaves the current ones.
+        let accounts = paths.accounts_dir();
+        let staged = accounts.with_file_name("accounts.restore");
+        remove_dir_if_exists(&staged)?;
+        std::fs::create_dir_all(&staged).with_context(|| format!("creating {}", staged.display()))?;
+        for (name, data) in &self.entries {
+            if let Some(relative) = name.strip_prefix(ACCOUNTS) {
+                let target = staged.join(relative);
+                if let Some(parent) = target.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&target, data).with_context(|| format!("writing {}", target.display()))?;
+            }
+        }
+        for (name, path) in [
+            (KEYSTORE, paths.signing_keystore()),
+            (PASSWORD, paths.signing_password()),
+            (SERVER_KEY, paths.server_key()),
+        ] {
+            if let Some(data) = self.entries.get(name) {
+                write_atomic(&path, data)?;
+            }
+        }
+        let old = accounts.with_file_name("accounts.old");
+        remove_dir_if_exists(&old)?;
+        if accounts.exists() {
+            std::fs::rename(&accounts, &old).context("moving the current accounts aside")?;
+        }
+        std::fs::rename(&staged, &accounts).context("moving the restored accounts in")?;
+        remove_dir_if_exists(&old)?;
+        self.settings.save(&paths.settings())?;
+        Ok(self.settings)
+    }
+}
+
+fn remove_dir_if_exists(path: &Path) -> Result<()> {
+    match std::fs::remove_dir_all(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e).with_context(|| format!("removing {}", path.display())),
+    }
+}
+
+/// Every file under `dir`, sorted.
+fn walk(dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                pending.push(entry.path());
+            } else if kind.is_file() {
+                files.push(entry.path());
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+fn to_zip_name(relative: &Path) -> Result<String> {
+    let mut parts = Vec::new();
+    for component in relative.components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_str().context("a file name is not valid UTF-8")?),
+            _ => bail!("unexpected path {}", relative.display()),
+        }
+    }
+    Ok(parts.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup() -> (tempfile::TempDir, Paths) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::new(dir.path().join("files"), dir.path().join("cache"));
+        (dir, paths)
+    }
+
+    fn populate(paths: &Paths) -> Settings {
+        crate::signing::load_or_create(paths).unwrap();
+        hd_server::public_key(&paths.server_key()).unwrap();
+        let accounts = paths.accounts_dir();
+        std::fs::create_dir_all(accounts.join("42")).unwrap();
+        std::fs::write(accounts.join("accounts.json"), b"{\"next\":43}").unwrap();
+        std::fs::write(accounts.join("42/home.json"), b"{\"farm\":true}").unwrap();
+        let mut settings = Settings::default();
+        settings.server.cash = Some(1234);
+        settings.save(&paths.settings()).unwrap();
+        settings
+    }
+
+    fn snapshot(paths: &Paths) -> Vec<(PathBuf, Vec<u8>)> {
+        let mut files: Vec<_> = [paths.signing_keystore(), paths.signing_password(), paths.server_key()]
+            .into_iter()
+            .map(|p| (p.clone(), std::fs::read(&p).unwrap()))
+            .collect();
+        for file in walk(&paths.accounts_dir()).unwrap() {
+            files.push((file.clone(), std::fs::read(&file).unwrap()));
+        }
+        files
+    }
+
+    fn wipe(paths: &Paths) {
+        std::fs::remove_dir_all(&paths.files).unwrap();
+    }
+
+    #[test]
+    fn plain_round_trip() {
+        let (_dir, paths) = setup();
+        let settings = populate(&paths);
+        let before = snapshot(&paths);
+        let certificate = crate::signing::certificate(&paths).unwrap();
+
+        let (data, contents) = export(&paths, &settings, None).unwrap();
+        assert!(!is_encrypted(&data));
+        assert_eq!(
+            contents,
+            Contents {
+                keystore: true,
+                server_key: true,
+                accounts: 2
+            }
+        );
+
+        wipe(&paths);
+        let restore = read(&data, None).unwrap();
+        assert_eq!(restore.contents, contents);
+        let restored = restore.apply(&paths).unwrap();
+        assert_eq!(restored, settings);
+        assert_eq!(snapshot(&paths), before);
+        assert_eq!(Settings::load(&paths.settings()).unwrap(), settings);
+        assert_eq!(crate::signing::certificate(&paths).unwrap(), certificate);
+    }
+
+    #[test]
+    fn encrypted_round_trip() {
+        let (_dir, paths) = setup();
+        let settings = populate(&paths);
+        let before = snapshot(&paths);
+        let (data, _) = export(&paths, &settings, Some("correct horse")).unwrap();
+        assert!(is_encrypted(&data));
+
+        assert!(read(&data, None).err().unwrap().to_string().contains("passphrase"));
+        assert_eq!(read(&data, Some("wrong")).err().unwrap().to_string(), "Wrong passphrase.");
+
+        wipe(&paths);
+        read(&data, Some("correct horse")).unwrap().apply(&paths).unwrap();
+        assert_eq!(snapshot(&paths), before);
+    }
+
+    #[test]
+    fn import_replaces_accounts_as_a_whole() {
+        let (_dir, paths) = setup();
+        let settings = populate(&paths);
+        let (data, _) = export(&paths, &settings, None).unwrap();
+        std::fs::write(paths.accounts_dir().join("stray.json"), b"x").unwrap();
+        read(&data, None).unwrap().apply(&paths).unwrap();
+        assert!(!paths.accounts_dir().join("stray.json").exists());
+        assert!(paths.accounts_dir().join("42/home.json").exists());
+    }
+
+    #[test]
+    fn rejects_foreign_and_damaged_files() {
+        assert!(read(b"not a zip", None).is_err());
+        // A zip with an entry this app never writes.
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file("../evil", zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(b"x").unwrap();
+        let data = zip.finish().unwrap().into_inner();
+        assert!(read(&data, None).is_err());
+    }
+
+    #[test]
+    fn rejects_a_keystore_with_the_wrong_password() {
+        let (_dir, paths) = setup();
+        let settings = populate(&paths);
+        std::fs::write(paths.signing_password(), b"not-the-password").unwrap();
+        let (data, _) = export(&paths, &settings, None).unwrap();
+        let error = read(&data, None).err().unwrap();
+        assert!(format!("{error:#}").contains("does not open"));
+    }
+}

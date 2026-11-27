@@ -1,0 +1,153 @@
+// Typed wrappers around the Rust commands. The types mirror the serde
+// output of src-tauri/src; keep them in step.
+import { invoke } from "@tauri-apps/api/core";
+
+export type Step = "pick" | "resources" | "patch" | "install" | "done";
+
+export interface PickedApk {
+  fileName: string;
+  size: number;
+  abis: string[];
+  pickedAt: number;
+}
+export interface ResourcesRecord {
+  dumperVersion: string;
+  apkSha256: string;
+  files: number;
+  at: number;
+}
+export interface PatchRecord {
+  patcherVersion: string;
+  certificateSha256: string;
+  serverKey: string;
+  abis: string[];
+  at: number;
+}
+export interface InstallRecord {
+  patcherVersion: string;
+  certificateSha256: string;
+  at: number;
+}
+export interface SetupView {
+  step: Step;
+  records: {
+    apk: PickedApk | null;
+    resources: ResourcesRecord | null;
+    patch: PatchRecord | null;
+    install: InstallRecord | null;
+  };
+  files: { pickedApk: boolean; patchedApk: boolean; resources: boolean };
+  outdated: { resources: boolean; patch: boolean };
+  serverRunning: boolean;
+}
+
+export type ApkVerdict =
+  | { kind: "notHayDay"; reason: string }
+  | { kind: "unsupported"; libraries: string[] }
+  | { kind: "noDeviceAbi"; apkAbis: string[]; deviceAbis: string[] }
+  | { kind: "supported"; abis: string[] };
+
+export type PickOutcome = { kind: "cancelled" } | { kind: "checked"; verdict: ApkVerdict };
+
+export type ProgressEvent = { task: string } & (
+  | { kind: "step"; index: number; total: number; title: string }
+  | { kind: "message"; text: string }
+  | { kind: "entry"; done: number; total: number; name: string }
+  | { kind: "done"; text: string; millis: number }
+);
+
+export type GameStatus = "missing" | "patched" | "original" | "foreign";
+
+export type InstallOutcome =
+  | { kind: "needsUninstall"; status: GameStatus }
+  | { kind: "needsPermission" }
+  | { kind: "installed"; record: InstallRecord }
+  | { kind: "cancelled" }
+  | { kind: "failed"; message: string };
+
+export interface GameView {
+  status: GameStatus;
+  versionName: string | null;
+  certificate: string | null;
+}
+
+export type ServerStatus = {
+  connections: number | null;
+  lastActivity: number | null;
+  idleStopIn: number | null;
+} & (
+  | { state: "stopped"; reason: string | null }
+  | { state: "starting" }
+  | { state: "running"; since: number; http: string; game: string }
+  | { state: "stopping" }
+  | { state: "failed"; message: string }
+);
+
+export type LogLevel = "error" | "warn" | "info" | "debug" | "trace";
+
+export interface ServerSettings {
+  idleStopMinutes: number | null;
+  captures: boolean;
+  logLevel: LogLevel;
+  cash: number | null;
+  diamonds: number | null;
+  devFriends: boolean;
+}
+
+export interface LogLine {
+  seq: number;
+  time: number;
+  level: LogLevel;
+  target: string;
+  message: string;
+}
+
+export interface AppInfo {
+  versions: { app: string; patcher: string; dumper: string; server: string };
+  isAndroid: boolean;
+  deviceAbis: string[];
+  deviceAbisError: string | null;
+  settingsError: string | null;
+}
+
+export interface BackupContents {
+  keystore: boolean;
+  serverKey: boolean;
+  accounts: number;
+}
+
+export type BackupPick = { kind: "cancelled" } | { kind: "picked"; encrypted: boolean };
+
+/** A failed command's message: the Rust side always rejects with a string. */
+export function errorText(error: unknown): string {
+  if (typeof error === "string") return error;
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+export const api = {
+  appInfo: () => invoke<AppInfo>("app_info"),
+  setupState: () => invoke<SetupView>("setup_state"),
+  redoStep: (step: Step) => invoke<SetupView>("redo_step", { step }),
+  pickApk: () => invoke<PickOutcome>("pick_apk"),
+  runResources: () => invoke<ResourcesRecord>("run_resources"),
+  runPatch: () => invoke<PatchRecord>("run_patch"),
+  installGame: () => invoke<InstallOutcome>("install_game"),
+  cancelInstall: () => invoke<void>("cancel_install"),
+  requestUninstall: () => invoke<void>("request_uninstall"),
+  openInstallPermission: () => invoke<void>("open_install_permission"),
+  gameStatus: () => invoke<GameView>("game_status"),
+  serverStart: () => invoke<void>("server_start"),
+  serverStop: () => invoke<void>("server_stop"),
+  serverStatus: () => invoke<ServerStatus>("server_status"),
+  getSettings: () => invoke<ServerSettings>("get_settings"),
+  updateSettings: (server: ServerSettings) => invoke<ServerSettings>("update_settings", { server }),
+  logsSince: (from: number) => invoke<LogLine[]>("logs_since", { from }),
+  exportLogs: () => invoke<boolean>("export_logs"),
+  backupExport: (passphrase: string | null) =>
+    invoke<BackupContents | null>("backup_export", { passphrase }),
+  backupPick: () => invoke<BackupPick>("backup_pick"),
+  backupImport: (passphrase: string | null) =>
+    invoke<BackupContents>("backup_import", { passphrase }),
+  backupDiscard: () => invoke<void>("backup_discard"),
+};
