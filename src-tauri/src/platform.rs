@@ -7,12 +7,14 @@ use std::path::Path;
 use anyhow::Result;
 #[cfg(not(target_os = "android"))]
 use anyhow::bail;
-pub use tauri_plugin_hd_android::{InstallStatus, PackageInfo};
+pub use tauri_plugin_hd_android::{DeviceInfo, InstallStatus, PackageInfo};
 
 pub trait Platform: Send + Sync + 'static {
     fn is_android(&self) -> bool;
     /// `Build.SUPPORTED_ABIS`, most preferred first.
     fn supported_abis(&self) -> Result<Vec<String>>;
+    /// The device's maker and system version.
+    fn device_info(&self) -> Result<DeviceInfo>;
     fn package_info(&self, package: &str) -> Result<PackageInfo>;
     /// The provider's name for a picked `content://` document.
     fn display_name(&self, _uri: &str) -> Option<String> {
@@ -28,6 +30,10 @@ pub trait Platform: Send + Sync + 'static {
     fn start_service(&self, title: &str, text: &str) -> Result<()>;
     fn stop_service(&self) -> Result<()>;
     fn request_notification_permission(&self) -> Result<()>;
+    /// Open `package`'s launcher activity.
+    fn launch_app(&self, package: &str) -> Result<()>;
+    /// Open an `https://` link in the browser.
+    fn open_url(&self, url: &str) -> Result<()>;
 }
 
 #[cfg(not(target_os = "android"))]
@@ -43,6 +49,9 @@ impl Platform for Desktop {
         false
     }
     fn supported_abis(&self) -> Result<Vec<String>> {
+        bail!(ANDROID_ONLY)
+    }
+    fn device_info(&self) -> Result<DeviceInfo> {
         bail!(ANDROID_ONLY)
     }
     fn package_info(&self, _: &str) -> Result<PackageInfo> {
@@ -70,6 +79,12 @@ impl Platform for Desktop {
         bail!(ANDROID_ONLY)
     }
     fn request_notification_permission(&self) -> Result<()> {
+        bail!(ANDROID_ONLY)
+    }
+    fn launch_app(&self, _: &str) -> Result<()> {
+        bail!(ANDROID_ONLY)
+    }
+    fn open_url(&self, _: &str) -> Result<()> {
         bail!(ANDROID_ONLY)
     }
 }
@@ -103,6 +118,9 @@ mod android {
         }
         fn supported_abis(&self) -> Result<Vec<String>> {
             self.plugin().supported_abis().map_err(err("reading the device ABIs"))
+        }
+        fn device_info(&self) -> Result<DeviceInfo> {
+            self.plugin().device_info().map_err(err("reading the device details"))
         }
         fn display_name(&self, uri: &str) -> Option<String> {
             match self.plugin().display_name(uri) {
@@ -159,6 +177,12 @@ mod android {
                 .request_notification_permission()
                 .map_err(err("asking for the notification permission"))
         }
+        fn launch_app(&self, package: &str) -> Result<()> {
+            self.plugin().launch_app(package).map_err(err("opening the game"))
+        }
+        fn open_url(&self, url: &str) -> Result<()> {
+            self.plugin().open_url(url).map_err(err("opening the link"))
+        }
     }
 }
 
@@ -193,6 +217,9 @@ pub mod mock {
         }
         fn supported_abis(&self) -> Result<Vec<String>> {
             Ok(self.abis.clone())
+        }
+        fn device_info(&self) -> Result<DeviceInfo> {
+            Ok(DeviceInfo::default())
         }
         fn package_info(&self, _: &str) -> Result<PackageInfo> {
             Ok(self.package.lock().unwrap().clone().unwrap_or(PackageInfo {
@@ -238,6 +265,14 @@ pub mod mock {
         }
         fn request_notification_permission(&self) -> Result<()> {
             self.call("request_notification_permission");
+            Ok(())
+        }
+        fn launch_app(&self, package: &str) -> Result<()> {
+            self.call(format!("launch_app {package}"));
+            Ok(())
+        }
+        fn open_url(&self, url: &str) -> Result<()> {
+            self.call(format!("open_url {url}"));
             Ok(())
         }
     }

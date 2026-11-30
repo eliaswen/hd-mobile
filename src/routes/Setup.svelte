@@ -3,6 +3,10 @@
   import { api, errorText, type ApkVerdict, type InstallOutcome, type Step } from "../lib/api";
   import { app, formatBytes, formatDate } from "../lib/state.svelte";
   import ProgressView from "../lib/components/ProgressView.svelte";
+  import InstallModal from "../lib/components/InstallModal.svelte";
+  import PermissionScreen from "../lib/components/mock/PermissionScreen.svelte";
+  import { detectSkin, skinNames, type Skin } from "../lib/skin";
+  import Icon from "../lib/components/Icon.svelte";
 
   let { ondone, onsettings }: { ondone: () => void; onsettings: () => void } = $props();
 
@@ -13,24 +17,48 @@
 
   const setup = $derived(app.setup);
   const step = $derived(setup?.step ?? "pick");
-  const order: Step[] = ["pick", "resources", "patch", "install"];
-  const titles: Record<Step, string> = {
+  // "permission" is not a saved step: it is Android's own switch, read live.
+  type UiStep = Step | "permission";
+  const order: UiStep[] = ["pick", "resources", "patch", "permission", "install"];
+  const titles: Record<UiStep, string> = {
     pick: "Pick the Hay Day APK",
     resources: "Generate the server's resources",
     patch: "Patch the game",
+    permission: "Allow installs from hd-mobile",
     install: "Install the patched game",
     done: "Done",
   };
 
-  function stepState(s: Step): "done" | "current" | "todo" {
+  let canInstall = $state<boolean | null>(null);
+  async function refreshPermission() {
+    try {
+      canInstall = await api.installPermission();
+    } catch {
+      canInstall = null;
+    }
+  }
+
+  let skinChoice = $state<Skin | null>(null);
+  const skin = $derived(skinChoice ?? detectSkin(app.info?.device));
+  const skins = Object.keys(skinNames) as Skin[];
+  // The permission step is hidden until its state is known.
+  const steps = $derived(order.filter((s) => s !== "permission" || canInstall !== null));
+
+  function stepState(s: UiStep): "done" | "current" | "todo" {
     if (step === "done") return "done";
+    const waiting = step === "install" && canInstall === false;
+    if (s === "permission") {
+      if (waiting) return "current";
+      return canInstall ? "done" : "todo";
+    }
+    if (s === "install" && waiting) return "todo";
     const current = order.indexOf(step);
     const index = order.indexOf(s);
     if (index === current) return "current";
     return recorded(s) ? "done" : "todo";
   }
 
-  function recorded(s: Step): boolean {
+  function recorded(s: UiStep): boolean {
     const r = setup?.records;
     if (!r) return false;
     if (s === "pick") return r.apk !== null && (setup?.files.pickedApk ?? false);
@@ -66,11 +94,18 @@
       install = null;
       await api.runPatch();
     });
-  const installGame = () =>
-    run("install", async () => {
+  let confirming = $state(false);
+  const installGame = () => {
+    confirming = false;
+    return run("install", async () => {
       install = await api.installGame();
       if (install.kind === "installed") ondone();
+      if (install.kind === "needsPermission") {
+        install = null;
+        await refreshPermission();
+      }
     }).then(showOutcome);
+  };
 
   // The outcome appears at the bottom of the page: bring it into view.
   async function showOutcome() {
@@ -81,8 +116,11 @@
   // Back from the permission screen or the uninstall dialog, the advice
   // shown before may no longer apply; tapping Install checks again.
   onMount(() => {
+    void refreshPermission();
     const onVisible = () => {
-      if (document.visibilityState === "visible" && running === null && install?.kind !== "failed") {
+      if (document.visibilityState !== "visible") return;
+      void refreshPermission();
+      if (running === null && install?.kind !== "failed") {
         install = null;
       }
     };
@@ -117,6 +155,32 @@
     }
   }
 
+  const downloads = [
+    {
+      abi: "arm64-v8a",
+      label: "ARM64",
+      note: "almost every phone",
+      url: "https://www.apkmirror.com/apk/supercell/hay-day/hay-day-1_43_150-release/hay-day-1_43_150-2-android-apk-download/",
+    },
+    {
+      abi: "x86",
+      label: "x86",
+      note: "x86 emulators",
+      url: "https://www.apkmirror.com/apk/supercell/hay-day/hay-day-1_43_150-release/hay-day-1_43_150-3-android-apk-download/",
+    },
+  ];
+  const deviceAbis = $derived(app.info?.deviceAbis ?? []);
+  // The download that fits this device, or none if it cannot tell.
+  const suggested = $derived(downloads.find((d) => deviceAbis.includes(d.abi))?.abi ?? null);
+
+  async function openLink(url: string) {
+    try {
+      await api.openUrl(url);
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
   const gameNames: Record<string, string> = {
     original: "the original Hay Day from Supercell",
     foreign: "a Hay Day signed with another key (for example patched on a computer)",
@@ -124,10 +188,6 @@
 </script>
 
 <h1>Setup</h1>
-<p class="muted small">
-  Each step is remembered, so you can leave the app and come back. You supply the APK; the app never
-  downloads the game.
-</p>
 
 {#if step === "pick" && !setup?.records.install}
   <div class="notice info small">
@@ -140,7 +200,7 @@
   <div class="notice error">{error}</div>
 {/if}
 
-{#each order as s, i (s)}
+{#each steps as s, i (s)}
   {@const st = stepState(s)}
   <section class="card step" class:current={st === "current"} class:done={st === "done"}>
     <div class="head">
@@ -151,8 +211,23 @@
     {#if s === "pick"}
       {#if st === "current"}
         <p class="small">
-          Pick the single APK of <strong>Hay Day 1.43.150 (build 1598)</strong>. Split APKs (.apks, .xapk) are not
-          supported.
+          You need the single APK of <strong>Hay Day 1.43.150 (build 1598)</strong>. Download it from APKMirror, then
+          choose it here. Split APKs (.apks, .xapk) do not work.
+        </p>
+        <div class="downloads">
+          {#each downloads as d (d.abi)}
+            <button class="download" class:suggested={suggested === d.abi} onclick={() => openLink(d.url)}>
+              <Icon name="download" size={20} />
+              <span class="grow">
+                <strong>{d.label}</strong>
+                <span class="small muted">{d.note}</span>
+              </span>
+              {#if suggested === d.abi}<span class="badge ok">This device</span>{/if}
+            </button>
+          {/each}
+        </div>
+        <p class="small muted">
+          On the APKMirror page, scroll to <strong>Download APK</strong> and save the file.
         </p>
         <button class="primary" onclick={pick} disabled={running !== null}>
           {running === "pick" ? "Working…" : "Choose APK"}
@@ -213,17 +288,39 @@
         </p>
         <p class="small muted mono">cert {setup.records.patch.certificateSha256.slice(0, 16)}…</p>
       {/if}
-    {:else if s === "install"}
+    {:else if s === "permission"}
       {#if st === "current"}
         <p class="small">
-          Android asks you to confirm. If an earlier patched build is installed, this installs as an update and keeps
-          your game data.
+          {#if skin === "legacy"}
+            Android opens <strong>Settings › Security</strong>. Turn on <strong>Unknown sources</strong>, tap
+            <strong>OK</strong> on the warning, then press <strong>Back</strong>.
+          {:else}
+            Android opens <strong>Install unknown apps</strong> for hd-mobile. Turn on
+            <strong>Allow from this source</strong>, then press <strong>Back</strong>.
+          {/if}
+          {#if skin === "samsung"}
+            If the switch is greyed out, turn off <strong>Auto Blocker</strong> first (Settings › Security and
+            privacy › Auto Blocker).
+          {:else if skin === "xiaomi"}
+            If a warning appears, confirm it.
+          {/if}
         </p>
-        <p class="small muted">
-          On Android 14 and newer, Google Play Protect may say the game is "built for an older version of Android" and
-          block it. That is about the game's age, not the patch: open <strong>More details</strong> and choose
-          <strong>Install anyway</strong>.
-        </p>
+        <PermissionScreen {skin} />
+        <label class="skin small muted">
+          Looks different? Show
+          <select bind:value={() => skin, (v) => (skinChoice = v)}>
+            {#each skins as k (k)}
+              <option value={k}>{skinNames[k]}</option>
+            {/each}
+          </select>
+        </label>
+        <button class="primary" onclick={permission}>Open the permission screen</button>
+      {:else if st === "done"}
+        <p class="small muted">Allowed.</p>
+      {/if}
+    {:else if s === "install"}
+      {#if st === "current"}
+        <p class="small">Android asks you to confirm, and Google Play Protect may step in. The app shows you what to tap first.</p>
         <div id="install-outcome"></div>
         {#if install?.kind === "needsUninstall"}
           <div class="notice warn">
@@ -234,21 +331,13 @@
             <p><strong>Its local data is deleted with it.</strong> Nothing is uninstalled without your confirmation.</p>
             <button class="danger" onclick={uninstall}>Open the uninstall dialog</button>
           </div>
-        {:else if install?.kind === "needsPermission"}
-          <div class="notice warn">
-            <p>
-              Android needs your permission for this app to install apps. Turn on <strong>Allow from this source</strong
-              >, come back, and tap Install again.
-            </p>
-            <button onclick={permission}>Open the permission screen</button>
-          </div>
         {:else if install?.kind === "cancelled"}
           <div class="notice info">The install was cancelled.</div>
         {:else if install?.kind === "failed"}
           <div class="notice error">{install.message}</div>
         {/if}
         <div class="row">
-          <button class="primary" onclick={installGame} disabled={running !== null}>
+          <button class="primary" onclick={() => (confirming = true)} disabled={running !== null}>
             {running === "install" ? "Waiting for Android…" : "Install"}
           </button>
           {#if running === "install"}
@@ -260,17 +349,19 @@
       {/if}
     {/if}
 
-    {#if st === "done" && running === null}
+    {#if st === "done" && running === null && s !== "permission"}
       <div class="redo">
-        <button class="link small" onclick={() => redo(s)}>Redo this step</button>
+        <button class="link small" onclick={() => redo(s as Step)}>Redo this step</button>
       </div>
     {/if}
   </section>
 {/each}
 
+<InstallModal open={confirming} {skin} oncontinue={installGame} oncancel={() => (confirming = false)} />
+
 {#if step === "done"}
   <div class="notice ok">
-    Setup is complete. Start the server on the Home tab, then open Hay Day yourself.
+    Setup is complete. <button class="link" onclick={ondone}>Go to Home</button>
   </div>
 {/if}
 
@@ -316,5 +407,37 @@
   }
   .redo {
     text-align: right;
+  }
+  .skin {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.6rem 0;
+  }
+  .skin select {
+    width: auto;
+    min-height: 36px;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.85rem;
+  }
+  .downloads {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+  }
+  .download {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    text-align: left;
+    font-weight: 400;
+  }
+  .download .grow {
+    display: flex;
+    flex-direction: column;
+  }
+  .download.suggested {
+    border-color: var(--accent);
   }
 </style>

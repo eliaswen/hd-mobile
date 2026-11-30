@@ -92,6 +92,7 @@ export interface ServerSettings {
   cash: number | null;
   diamonds: number | null;
   devFriends: boolean;
+  launchGame: boolean;
 }
 
 export interface LogLine {
@@ -102,11 +103,19 @@ export interface LogLine {
   message: string;
 }
 
+export interface DeviceInfo {
+  manufacturer: string;
+  brand: string;
+  sdkInt: number;
+  xiaomiOs: string | null;
+}
+
 export interface AppInfo {
   versions: { app: string; patcher: string; dumper: string; server: string };
   isAndroid: boolean;
   deviceAbis: string[];
   deviceAbisError: string | null;
+  device: DeviceInfo | null;
   settingsError: string | null;
 }
 
@@ -135,10 +144,13 @@ export const api = {
   installGame: () => invoke<InstallOutcome>("install_game"),
   cancelInstall: () => invoke<void>("cancel_install"),
   requestUninstall: () => invoke<void>("request_uninstall"),
+  installPermission: () => invoke<boolean>("install_permission"),
   openInstallPermission: () => invoke<void>("open_install_permission"),
+  openUrl: (url: string) => invoke<void>("open_url", { url }),
   gameStatus: () => invoke<GameView>("game_status"),
   serverStart: () => invoke<void>("server_start"),
   serverStop: () => invoke<void>("server_stop"),
+  launchGame: () => invoke<void>("launch_game"),
   serverStatus: () => invoke<ServerStatus>("server_status"),
   getSettings: () => invoke<ServerSettings>("get_settings"),
   updateSettings: (server: ServerSettings) => invoke<ServerSettings>("update_settings", { server }),

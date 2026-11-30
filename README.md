@@ -15,7 +15,8 @@ it.
 
 1. **Setup wizard.** Each step is remembered across restarts and can be
    redone later.
-   1. *Pick the APK* with the system file picker. The app checks that it is
+   1. *Pick the APK* with the system file picker (the step links to the
+      APKMirror downloads for arm64 and x86). The app checks that it is
       Hay Day 1.43.150 (build 1598) with a game library for one of this
       device's ABIs. Split APKs (`.apks`, `.xapk`) are not supported.
    2. *Generate resources*: [hd-dumper](https://github.com/eliaswen/hd-dumper)
@@ -23,13 +24,18 @@ it.
    3. *Patch*: [hd-patcher](https://github.com/eliaswen/hd-patcher) points
       the game at `127.0.0.1`, embeds the server's key and signs the APK with
       a key that belongs to this install.
-   4. *Install* through Android's package installer. An original (or
+   4. *Allow installs*: Android's "Install unknown apps" switch for this
+      app, shown with a drawing of the screen for the phone's skin (stock
+      Android, Samsung, Xiaomi, OPPO/OnePlus/realme or Android 7).
+   5. *Install* through Android's package installer. Before it opens, a
+      pop-up shows the installer's prompt and Google Play Protect's block
+      dialog and what to tap. An original (or
       otherwise signed) Hay Day must be uninstalled first, through the
       system's own dialog, which deletes its local data; the app never
       uninstalls anything silently.
-2. **Home**: one Play/Stop button for the server, its status, and whether
-   the installed game is the patched one. Start the server, then open Hay
-   Day yourself.
+2. **Home**: one Play/Stop button for the server, its status, whether the
+   installed game is the patched one, and an *Open Hay Day* button. With
+   *Open Hay Day on Play* (Settings) the game opens as soon as the server is up.
 3. **Log**: the app's and the server's log, with a level filter and export.
 4. **Settings**: idle auto-stop, captures, log level, starting cash and
    diamonds for new accounts, development friends; tool versions and

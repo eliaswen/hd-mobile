@@ -57,6 +57,7 @@ pub struct AppInfo {
     is_android: bool,
     device_abis: Vec<String>,
     device_abis_error: Option<String>,
+    device: Option<crate::platform::DeviceInfo>,
     settings_error: Option<String>,
 }
 
@@ -76,6 +77,7 @@ pub async fn app_info(state: State<'_, App>) -> CmdResult<AppInfo> {
         is_android: state.platform.is_android(),
         device_abis,
         device_abis_error,
+        device: state.platform.device_info().ok(),
         settings_error: state.settings_error.clone(),
     })
 }
@@ -318,12 +320,33 @@ pub async fn request_uninstall(state: State<'_, App>) -> CmdResult<()> {
         .map_err(|e| fail("uninstall", e))
 }
 
+/// Whether this app may install apps. True off Android, where nothing installs.
+#[tauri::command]
+pub async fn install_permission(state: State<'_, App>) -> CmdResult<bool> {
+    if !state.platform.is_android() {
+        return Ok(true);
+    }
+    state
+        .platform
+        .can_install_packages()
+        .map_err(|e| fail("install permission", e))
+}
+
 #[tauri::command]
 pub async fn open_install_permission(state: State<'_, App>) -> CmdResult<()> {
     state
         .platform
         .open_install_permission_settings()
         .map_err(|e| fail("install permission", e))
+}
+
+/// Open a web link in the browser. Only `https://` links are opened.
+#[tauri::command]
+pub async fn open_url(state: State<'_, App>, url: String) -> CmdResult<()> {
+    if !url.starts_with("https://") {
+        return Err(fail("open link", anyhow!("only https links can be opened")));
+    }
+    state.platform.open_url(&url).map_err(|e| fail("open link", e))
 }
 
 #[derive(Serialize)]
@@ -361,7 +384,19 @@ pub async fn server_start(state: State<'_, App>) -> CmdResult<()> {
         .server
         .start(&state.paths, &settings.server, patched_key.as_deref(), state.idle_limit())
         .await
-        .map_err(|e| format!("{e:#}"))
+        .map_err(|e| format!("{e:#}"))?;
+    if settings.server.launch_game {
+        launch_game(state).await?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn launch_game(state: State<'_, App>) -> CmdResult<()> {
+    state
+        .platform
+        .launch_app(crate::setup::GAME_PACKAGE)
+        .map_err(|e| fail("open game", e))
 }
 
 #[tauri::command]

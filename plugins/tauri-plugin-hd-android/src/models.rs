@@ -14,6 +14,22 @@ pub struct PackageInfo {
     pub certificates: Vec<String>,
 }
 
+/// Who made the device and which system it runs, to pick matching
+/// illustrations of the system screens.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceInfo {
+    /// `Build.MANUFACTURER`, e.g. `samsung`, `Xiaomi`, `Google`.
+    pub manufacturer: String,
+    /// `Build.BRAND`, e.g. `redmi`, `poco`, `oneplus`.
+    pub brand: String,
+    /// `Build.VERSION.SDK_INT`.
+    pub sdk_int: i32,
+    /// Set on Xiaomi devices: the MIUI or HyperOS version, if any.
+    #[serde(default)]
+    pub xiaomi_os: Option<String>,
+}
+
 /// State of a `PackageInstaller` session, as last reported by the system.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

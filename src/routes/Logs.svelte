@@ -53,9 +53,6 @@
   <label class="follow"><input type="checkbox" bind:checked={follow} /> Auto-scroll</label>
   <button onclick={exportLog}>Save</button>
 </div>
-<p class="small muted">
-  Shows what reaches the app's log. The server's own detail is set by the log level in Settings.
-</p>
 {#if message}
   <div class="notice {message.tone}">{message.text}</div>
 {/if}
@@ -95,7 +92,7 @@
     clip: rect(0 0 0 0);
   }
   .log {
-    height: calc(100vh - 17rem);
+    height: calc(100vh - 15rem);
     min-height: 240px;
     overflow-y: auto;
     padding: 0.5rem 0.6rem;

@@ -150,6 +150,10 @@
   <h2>Server</h2>
   {#if form}
     <label class="toggle">
+      <span>Open Hay Day on Play<br /><span class="small muted">Starts the game once the server is up</span></span>
+      <input type="checkbox" bind:checked={form.launchGame} />
+    </label>
+    <label class="toggle">
       <span>Stop when idle<br /><span class="small muted">After a while with no game connection</span></span>
       <input type="checkbox" bind:checked={idleOn} />
     </label>
@@ -225,9 +229,6 @@
       {app.info?.versions.patcher}. Re-patching installs as an update and keeps your game data.
       <div><button class="link" onclick={() => redo("patch")}>Patch again</button></div>
     </div>
-  {/if}
-  {#if !outdated.resources && !outdated.patch && app.setup?.step === "done"}
-    <p class="small muted">Setup matches the tools in this build.</p>
   {/if}
 </section>
 

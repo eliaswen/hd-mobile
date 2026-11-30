@@ -64,6 +64,31 @@ class HdAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    fun deviceInfo(invoke: Invoke) {
+        val result = JSObject()
+            .put("manufacturer", Build.MANUFACTURER ?: "")
+            .put("brand", Build.BRAND ?: "")
+            .put("sdkInt", Build.VERSION.SDK_INT)
+        // HyperOS sets ro.mi.os.version.name; MIUI sets ro.miui.ui.version.name.
+        val hyperOs = systemProperty("ro.mi.os.version.name")
+        val miui = systemProperty("ro.miui.ui.version.name")
+        when {
+            !hyperOs.isNullOrEmpty() -> result.put("xiaomiOs", "HyperOS $hyperOs")
+            !miui.isNullOrEmpty() -> result.put("xiaomiOs", "MIUI $miui")
+        }
+        invoke.resolve(result)
+    }
+
+    /** A read-only system property, or null. Apps may read these through the hidden API. */
+    private fun systemProperty(name: String): String? = try {
+        @Suppress("PrivateApi")
+        val clazz = Class.forName("android.os.SystemProperties")
+        clazz.getMethod("get", String::class.java).invoke(null, name) as? String
+    } catch (_: Exception) {
+        null
+    }
+
+    @Command
     fun packageInfo(invoke: Invoke) {
         val args = invoke.parseArgs(PackageArgs::class.java)
         val result = JSObject()
@@ -213,6 +238,33 @@ class HdAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4711)
         }
         invoke.resolve()
+    }
+
+    @Command
+    fun launchApp(invoke: Invoke) {
+        val args = invoke.parseArgs(PackageArgs::class.java)
+        val intent = activity.packageManager.getLaunchIntentForPackage(args.packageName)
+        if (intent == null) {
+            invoke.reject("The game is not installed.")
+            return
+        }
+        try {
+            activity.startActivity(intent)
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: e.toString())
+        }
+    }
+
+    @Command
+    fun openUrl(invoke: Invoke) {
+        val args = invoke.parseArgs(UriArgs::class.java)
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(args.uri)))
+            invoke.resolve()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: e.toString())
+        }
     }
 
     @Suppress("DEPRECATION")

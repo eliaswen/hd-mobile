@@ -34,6 +34,15 @@
     }
   }
 
+  async function openGame() {
+    error = null;
+    try {
+      await api.launchGame();
+    } catch (e) {
+      error = errorText(e);
+    }
+  }
+
   const gameText: Record<string, { label: string; tone: string; detail: string }> = {
     patched: { label: "Patched", tone: "ok", detail: "Installed and patched by this app." },
     original: {
@@ -107,7 +116,9 @@
         <dd>in {Math.ceil(server.idleStopIn / 60)} min without a game connection</dd>
       {/if}
     </dl>
-    <p class="small muted hint">The server keeps running in the background. Now open Hay Day yourself.</p>
+    {#if app.game?.status === "patched"}
+      <button class="open" onclick={openGame}>Open Hay Day</button>
+    {/if}
   {:else if server.state === "stopped" && server.reason}
     <div class="notice info small">{server.reason}</div>
   {:else if server.state === "failed"}
@@ -133,8 +144,7 @@
   {/if}
   {#if x86}
     <div class="notice info small">
-      The x86 build of the game sometimes crashes on start-up inside its own code. This is not caused by the server;
-      just open the game again.
+      The x86 build of the game sometimes crashes on start-up. Just open it again.
     </div>
   {/if}
 </section>
@@ -178,7 +188,8 @@
   .facts {
     text-align: left;
   }
-  .hint {
-    margin-top: 0.8rem;
+  .open {
+    margin-top: 0.9rem;
+    width: 100%;
   }
 </style>

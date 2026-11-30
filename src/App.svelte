@@ -5,6 +5,7 @@
   import Setup from "./routes/Setup.svelte";
   import Logs from "./routes/Logs.svelte";
   import Settings from "./routes/Settings.svelte";
+  import Icon from "./lib/components/Icon.svelte";
   import icon from "../assets/icon.svg";
 
   type Tab = "home" | "setup" | "logs" | "settings";
@@ -67,10 +68,13 @@
   <nav>
     {#each tabs as t (t.id)}
       <button class:active={tab === t.id} onclick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}>
-        {t.label}
-        {#if t.id === "setup" && app.setup && app.setup.step !== "done"}
-          <span class="dot" aria-label="unfinished"></span>
-        {/if}
+        <span class="tab-icon">
+          <Icon name={t.id} />
+          {#if t.id === "setup" && app.setup && app.setup.step !== "done"}
+            <span class="dot" aria-label="unfinished"></span>
+          {/if}
+        </span>
+        <span class="tab-label">{t.label}</span>
       </button>
     {/each}
   </nav>
@@ -125,17 +129,32 @@
     border-radius: 0;
     color: var(--muted);
     font-weight: 600;
-    padding: 0.9rem 0.25rem;
+    font-size: 0.75rem;
+    padding: 0.5rem 0.25rem 0.55rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+  }
+  .tab-icon {
     position: relative;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 30px;
+    border-radius: 999px;
+    transition: background 120ms ease;
   }
   nav button.active {
     color: var(--accent);
-    box-shadow: inset 0 3px 0 var(--accent);
+  }
+  nav button.active .tab-icon {
+    background: var(--accent-soft);
   }
   .dot {
     position: absolute;
-    top: 0.7rem;
-    margin-left: 0.2rem;
+    top: 3px;
+    right: 14px;
     width: 7px;
     height: 7px;
     border-radius: 50%;

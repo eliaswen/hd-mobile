@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use tauri::Runtime;
 use tauri::plugin::PluginHandle;
 
-use crate::{InstallStatus, PackageInfo};
+use crate::{DeviceInfo, InstallStatus, PackageInfo};
 
 /// Handle to the Kotlin plugin, managed by the app on Android.
 pub struct HdAndroid<R: Runtime>(pub(crate) PluginHandle<R>);
@@ -71,6 +71,11 @@ impl<R: Runtime> HdAndroid<R> {
         Ok(self.0.run_mobile_plugin::<Abis>("supportedAbis", Empty {})?.abis)
     }
 
+    /// The device's maker and system, for the setup illustrations.
+    pub fn device_info(&self) -> Result<DeviceInfo> {
+        self.0.run_mobile_plugin("deviceInfo", Empty {})
+    }
+
     /// The display name of a picked `content://` document, if the provider has one.
     pub fn display_name(&self, uri: &str) -> Result<Option<String>> {
         Ok(self.0.run_mobile_plugin::<Name>("displayName", UriArgs { uri })?.name)
@@ -134,6 +139,20 @@ impl<R: Runtime> HdAndroid<R> {
     pub fn request_notification_permission(&self) -> Result<()> {
         self.0
             .run_mobile_plugin::<Ignored>("requestNotificationPermission", Empty {})
+            .map(|_| ())
+    }
+
+    /// Open `package_name`'s launcher activity.
+    pub fn launch_app(&self, package_name: &str) -> Result<()> {
+        self.0
+            .run_mobile_plugin::<Ignored>("launchApp", PackageArgs { package_name })
+            .map(|_| ())
+    }
+
+    /// Open `uri` with whatever app handles it (the browser for a web link).
+    pub fn open_url(&self, uri: &str) -> Result<()> {
+        self.0
+            .run_mobile_plugin::<Ignored>("openUrl", UriArgs { uri })
             .map(|_| ())
     }
 }

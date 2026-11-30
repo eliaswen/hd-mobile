@@ -80,6 +80,8 @@ pub struct ServerSettings {
     pub diamonds: Option<u32>,
     /// Expose the server's development friends (reset/resources helpers).
     pub dev_friends: bool,
+    /// Open Hay Day once the server has started from the Play button.
+    pub launch_game: bool,
 }
 
 impl Default for ServerSettings {
@@ -91,6 +93,7 @@ impl Default for ServerSettings {
             cash: None,
             diamonds: None,
             dev_friends: false,
+            launch_game: false,
         }
     }
 }
