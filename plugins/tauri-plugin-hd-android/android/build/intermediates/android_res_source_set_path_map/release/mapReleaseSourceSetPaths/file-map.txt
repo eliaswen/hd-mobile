@@ -1,9 +1,0 @@
-com.eliaswen.hdmobile.android.tauri-plugin-hd-android-pngs-0 /home/ewenlau/Documents/Dev/hd-mobile/plugins/tauri-plugin-hd-android/android/build/generated/res/pngs/release
-com.eliaswen.hdmobile.android.tauri-plugin-hd-android-updated_navigation_xml-1 /home/ewenlau/Documents/Dev/hd-mobile/plugins/tauri-plugin-hd-android/android/build/generated/updated_navigation_xml/release
-com.eliaswen.hdmobile.android.tauri-plugin-hd-android-mergeReleaseResources-2 /home/ewenlau/Documents/Dev/hd-mobile/plugins/tauri-plugin-hd-android/android/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
-com.eliaswen.hdmobile.android.tauri-plugin-hd-android-mergeReleaseResources-3 /home/ewenlau/Documents/Dev/hd-mobile/plugins/tauri-plugin-hd-android/android/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
-com.eliaswen.hdmobile.android.tauri-plugin-hd-android-release-4 /home/ewenlau/Documents/Dev/hd-mobile/plugins/tauri-plugin-hd-android/android/build/intermediates/merged_res/release/mergeReleaseResources
-com.eliaswen.hdmobile.android.tauri-plugin-hd-android-release-5 /home/ewenlau/Documents/Dev/hd-mobile/plugins/tauri-plugin-hd-android/android/build/intermediates/packaged_res/release/packageReleaseResources
-com.eliaswen.hdmobile.android.tauri-plugin-hd-android-main-6 /home/ewenlau/Documents/Dev/hd-mobile/plugins/tauri-plugin-hd-android/android/src/main/res
-com.eliaswen.hdmobile.android.tauri-plugin-hd-android-release-7 /home/ewenlau/Documents/Dev/hd-mobile/plugins/tauri-plugin-hd-android/android/src/release/res
-gradleHome-0 /home/ewenlau/.gradle
