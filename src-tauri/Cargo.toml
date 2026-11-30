@@ -1,6 +1,6 @@
 [package]
 name = "hd-mobile"
-version = "0.1.0"
+version = "0.0.0"
 description = "Patch Hay Day and run hd-server on the same Android phone"
 edition.workspace = true
 license.workspace = true
