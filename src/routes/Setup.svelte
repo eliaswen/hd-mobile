@@ -5,7 +5,7 @@
   import ProgressView from "../lib/components/ProgressView.svelte";
   import InstallModal from "../lib/components/InstallModal.svelte";
   import PermissionScreen from "../lib/components/mock/PermissionScreen.svelte";
-  import { detectSkin, skinNames, type Skin } from "../lib/skin";
+  import { detectSkin } from "../lib/skin";
   import Icon from "../lib/components/Icon.svelte";
 
   let { ondone, onsettings }: { ondone: () => void; onsettings: () => void } = $props();
@@ -38,9 +38,7 @@
     }
   }
 
-  let skinChoice = $state<Skin | null>(null);
-  const skin = $derived(skinChoice ?? detectSkin(app.info?.device));
-  const skins = Object.keys(skinNames) as Skin[];
+  const skin = $derived(detectSkin(app.info?.device));
   // The permission step is hidden until its state is known.
   const steps = $derived(order.filter((s) => s !== "permission" || canInstall !== null));
 
@@ -306,14 +304,6 @@
           {/if}
         </p>
         <PermissionScreen {skin} />
-        <label class="skin small muted">
-          Looks different? Show
-          <select bind:value={() => skin, (v) => (skinChoice = v)}>
-            {#each skins as k (k)}
-              <option value={k}>{skinNames[k]}</option>
-            {/each}
-          </select>
-        </label>
         <button class="primary" onclick={permission}>Open the permission screen</button>
       {:else if st === "done"}
         <p class="small muted">Allowed.</p>
@@ -408,18 +398,7 @@
   .redo {
     text-align: right;
   }
-  .skin {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0.6rem 0;
-  }
-  .skin select {
-    width: auto;
-    min-height: 36px;
-    padding: 0.3rem 0.5rem;
-    font-size: 0.85rem;
-  }
+
   .downloads {
     display: flex;
     flex-direction: column;

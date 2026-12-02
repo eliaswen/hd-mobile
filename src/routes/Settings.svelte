@@ -162,11 +162,6 @@
         Minutes without a connection
         <input type="number" min="1" max="1440" bind:value={idleMinutes} />
       </label>
-      {#if app.server.state === "running" && app.server.connections === null}
-        <p class="small muted">
-          This server version does not report connections yet, so the auto-stop cannot tell when the game is idle.
-        </p>
-      {/if}
     {/if}
     <label class="field">
       Log level

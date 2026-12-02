@@ -94,10 +94,6 @@ Everything runs in one Android process:
 - Only Hay Day 1.43.150 (build 1598), single APKs, arm64-v8a and x86.
 - The server is [experimental](https://github.com/eliaswen/hd-server#readme);
   see its documentation for what gameplay works.
-- hd-server 0.2.0 does not report open connections or client activity, so
-  the Home screen shows them as "not reported" and **the idle auto-stop
-  cannot fire yet**. The timer is in place and starts working once the
-  server exposes that information.
 - The x86 build of the game sometimes crashes inside its own `libg.so`;
   opening it again fixes it. The app says so on the Home screen.
 - Android may still stop the app under heavy memory pressure, even with the

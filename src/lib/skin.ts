@@ -4,14 +4,6 @@ import type { DeviceInfo } from "./api";
 
 export type Skin = "pixel" | "samsung" | "xiaomi" | "oppo" | "legacy";
 
-export const skinNames: Record<Skin, string> = {
-  pixel: "Android",
-  samsung: "Samsung One UI",
-  xiaomi: "Xiaomi HyperOS / MIUI",
-  oppo: "ColorOS / OxygenOS / realme UI",
-  legacy: "Android 7",
-};
-
 export function detectSkin(device: DeviceInfo | null | undefined): Skin {
   if (!device) return "pixel";
   // Before Android 8 the switch is the global "Unknown sources".

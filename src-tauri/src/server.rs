@@ -70,12 +70,18 @@ pub struct Activity {
 }
 
 /// The running server's connection activity.
-///
-/// hd-server 0.2.0 does not expose connection counts or activity yet, so
-/// this reports "unknown" and the idle auto-stop cannot fire. It is the one
-/// place to change once the server has that API.
-fn activity(_server: &hd_server::Server) -> Activity {
-    Activity::default()
+fn activity(server: &hd_server::Server) -> Activity {
+    from_status(&server.status())
+}
+
+fn from_status(status: &hd_server::ServerStatus) -> Activity {
+    Activity {
+        connections: Some(status.open_connections),
+        last_activity: status
+            .last_client_activity
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64),
+    }
 }
 
 /// Reads the live idle auto-stop setting.
@@ -343,6 +349,19 @@ pub fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
     use crate::platform::mock::Mock;
+
+    #[test]
+    fn activity_comes_from_the_server_status() {
+        let idle = from_status(&hd_server::ServerStatus::default());
+        assert_eq!(idle, Activity { connections: Some(0), last_activity: None });
+
+        let at = std::time::UNIX_EPOCH + Duration::from_millis(1_700_000_000_123);
+        let busy = from_status(&hd_server::ServerStatus {
+            open_connections: 2,
+            last_client_activity: Some(at),
+        });
+        assert_eq!(busy, Activity { connections: Some(2), last_activity: Some(1_700_000_000_123) });
+    }
 
     #[test]
     fn options_use_the_fixed_loopback_setup() {

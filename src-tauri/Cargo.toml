@@ -23,7 +23,7 @@ tauri-plugin-hd-android = { path = "../plugins/tauri-plugin-hd-android" }
 
 hd-patcher = { git = "https://github.com/eliaswen/hd-patcher", tag = "0.2.0" }
 hd-dumper = { git = "https://github.com/eliaswen/hd-dumper", tag = "0.2.0" }
-hd-server = { git = "https://github.com/eliaswen/hd-server", tag = "0.2.0" }
+hd-server = { git = "https://github.com/eliaswen/hd-server", tag = "0.2.1" }
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }

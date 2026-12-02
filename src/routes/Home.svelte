@@ -105,12 +105,12 @@
       <dt>Since</dt>
       <dd>{formatTime(server.since)}</dd>
       <dt>Connections</dt>
-      <dd>{server.connections ?? "not reported by this server version"}</dd>
-      <dt>Last activity</dt>
       <dd>
-        {#if server.lastActivity}{ago(server.lastActivity, now)}{:else if server.connections === null}not reported{:else}none
-          yet{/if}
+        {server.connections ?? 0}{#if server.connections}
+          <span class="badge ok">Game connected</span>{/if}
       </dd>
+      <dt>Last activity</dt>
+      <dd>{server.lastActivity ? ago(server.lastActivity, now) : "none yet"}</dd>
       {#if server.idleStopIn !== null}
         <dt>Auto-stop</dt>
         <dd>in {Math.ceil(server.idleStopIn / 60)} min without a game connection</dd>
