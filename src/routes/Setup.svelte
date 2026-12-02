@@ -5,7 +5,9 @@
   import ProgressView from "../lib/components/ProgressView.svelte";
   import InstallModal from "../lib/components/InstallModal.svelte";
   import PermissionScreen from "../lib/components/mock/PermissionScreen.svelte";
+  import ApkMirrorScreen from "../lib/components/mock/ApkMirrorScreen.svelte";
   import { detectSkin } from "../lib/skin";
+  import { detectBrowser } from "../lib/browser";
   import Icon from "../lib/components/Icon.svelte";
 
   let { ondone, onsettings }: { ondone: () => void; onsettings: () => void } = $props();
@@ -39,6 +41,7 @@
   }
 
   const skin = $derived(detectSkin(app.info?.device));
+  const browser = $derived(detectBrowser(app.info?.device));
   // The permission step is hidden until its state is known.
   const steps = $derived(order.filter((s) => s !== "permission" || canInstall !== null));
 
@@ -170,6 +173,8 @@
   const deviceAbis = $derived(app.info?.deviceAbis ?? []);
   // The download that fits this device, or none if it cannot tell.
   const suggested = $derived(downloads.find((d) => deviceAbis.includes(d.abi))?.abi ?? null);
+  let chosenAbi = $state<string | null>(null);
+  const variant = $derived(downloads.find((d) => d.abi === (chosenAbi ?? suggested)) ?? downloads[0]);
 
   async function openLink(url: string) {
     try {
@@ -202,31 +207,53 @@
   {@const st = stepState(s)}
   <section class="card step" class:current={st === "current"} class:done={st === "done"}>
     <div class="head">
-      <span class="num" aria-hidden="true">{st === "done" ? "✓" : i + 1}</span>
+      <span class="num" aria-hidden="true">
+        {#if running === s}<span class="spinner"></span>{:else}{st === "done" ? "✓" : i + 1}{/if}
+      </span>
       <h2 class="grow">{titles[s]}</h2>
     </div>
 
     {#if s === "pick"}
       {#if st === "current"}
         <p class="small">
-          You need the single APK of <strong>Hay Day 1.43.150 (build 1598)</strong>. Download it from APKMirror, then
-          choose it here. Split APKs (.apks, .xapk) do not work.
+          You need the single APK of <strong>Hay Day 1.43.150 (build 1598)</strong> from APKMirror. Split APKs
+          (.apks, .xapk) do not work.
         </p>
-        <div class="downloads">
+        <p class="small">
+          On the page, scroll down to <strong>Download APK</strong>.
+          {#if browser.flow !== "brave"}If an ad covers the page, tap <strong>Close</strong> in its corner.{/if}
+          {#if browser.flow === "samsung"}
+            Samsung Internet warns about APK files: tap <strong>Download</strong>.
+          {:else if browser.flow === "firefox"}
+            Firefox asks to confirm: tap <strong>Download</strong>.
+          {:else if browser.flow === "other"}
+            If {browser.name} asks to confirm, tap <strong>Download</strong>.
+          {:else}
+            {browser.name} asks where to save it: tap <strong>Download</strong>.
+          {/if}
+          Ignore "a more recent upload": only 1.43.150 works.
+        </p>
+        <div class="illustration">
+          <ApkMirrorScreen {skin} abi={variant.abi} browser={browser.flow} />
+        </div>
+        <button class="primary wide" onclick={() => openLink(variant.url)}>
+          <Icon name="download" size={20} /> Download from APKMirror
+        </button>
+        <div class="variants small" role="radiogroup" aria-label="APK variant">
+          <span class="muted">Variant</span>
           {#each downloads as d (d.abi)}
-            <button class="download" class:suggested={suggested === d.abi} onclick={() => openLink(d.url)}>
-              <Icon name="download" size={20} />
-              <span class="grow">
-                <strong>{d.label}</strong>
-                <span class="small muted">{d.note}</span>
-              </span>
-              {#if suggested === d.abi}<span class="badge ok">This device</span>{/if}
+            <button
+              class="chip"
+              class:selected={variant.abi === d.abi}
+              role="radio"
+              aria-checked={variant.abi === d.abi}
+              onclick={() => (chosenAbi = d.abi)}
+            >
+              {d.label}{#if suggested === d.abi}&nbsp;· this device{/if}
             </button>
           {/each}
         </div>
-        <p class="small muted">
-          On the APKMirror page, scroll to <strong>Download APK</strong> and save the file.
-        </p>
+        <p class="small muted then">Once it has downloaded, pick the file:</p>
         <button class="primary" onclick={pick} disabled={running !== null}>
           {running === "pick" ? "Working…" : "Choose APK"}
         </button>
@@ -303,7 +330,9 @@
             If a warning appears, confirm it.
           {/if}
         </p>
-        <PermissionScreen {skin} />
+        <div class="illustration">
+          <PermissionScreen {skin} />
+        </div>
         <button class="primary" onclick={permission}>Open the permission screen</button>
       {:else if st === "done"}
         <p class="small muted">Allowed.</p>
@@ -399,24 +428,57 @@
     text-align: right;
   }
 
-  .downloads {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-bottom: 0.4rem;
+  .num {
+    position: relative;
   }
-  .download {
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2.5px solid currentColor;
+    border-right-color: transparent;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation-duration: 2.4s;
+    }
+  }
+
+  .illustration {
+    margin: 0.9rem 0 1.1rem;
+  }
+  .wide {
+    width: 100%;
     display: flex;
     align-items: center;
-    gap: 0.7rem;
-    text-align: left;
-    font-weight: 400;
+    justify-content: center;
+    gap: 0.5rem;
   }
-  .download .grow {
+  .variants {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.6rem 0 0.2rem;
   }
-  .download.suggested {
+  .chip {
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+  .chip.selected {
     border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+  .then {
+    margin: 1rem 0 0.4rem;
   }
 </style>

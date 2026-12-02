@@ -28,6 +28,9 @@ pub struct DeviceInfo {
     /// Set on Xiaomi devices: the MIUI or HyperOS version, if any.
     #[serde(default)]
     pub xiaomi_os: Option<String>,
+    /// The package that opens web links by default, if the user picked one.
+    #[serde(default)]
+    pub default_browser: Option<String>,
 }
 
 /// State of a `PackageInstaller` session, as last reported by the system.

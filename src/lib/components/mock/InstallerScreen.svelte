@@ -1,45 +1,93 @@
 <script lang="ts">
   // The system's "Do you want to install this app?" prompt, per skin.
+  // Animated: tap Install, then the prompt turns into "Installing…".
   import type { Skin } from "../../skin";
   import Phone from "./Phone.svelte";
+  import Tap from "./Tap.svelte";
+  import { timeline } from "./timeline.svelte";
 
   let { skin }: { skin: Skin } = $props();
+
+  const t = timeline(
+    () =>
+      [
+        ["idle", 1100],
+        ["tap", 950],
+        ["installing", 1600],
+        ["fade", 450],
+      ] as const,
+  );
+  const on = $derived(t.at === "idle" || t.at === "tap");
+  const installing = $derived(t.reached("installing"));
 </script>
 
+{#snippet progress()}
+  <div class="progress"><span></span></div>
+{/snippet}
+
 {#if skin === "xiaomi"}
-  <Phone {skin}>
+  <Phone {skin} dim={t.at === "fade"}>
     <div class="x-page">
       <div class="game big"></div>
       <div class="x-name">Hay Day</div>
-      <div class="sub">Version 1.43.150</div>
+      <div class="sub">{installing ? "Installing…" : "Version 1.43.150"}</div>
       <div class="grow"></div>
-      <div class="x-button m-target">Install</div>
+      {#if installing}
+        {@render progress()}
+      {:else}
+        <div class="x-button m-target" class:on>Install{#if t.at === "tap"}<Tap />{/if}</div>
+      {/if}
     </div>
   </Phone>
 {:else if skin === "legacy"}
-  <Phone {skin}>
+  <Phone {skin} dim={t.at === "fade"}>
     <div class="l-head"><div class="game"></div><span>Hay Day</span></div>
     <div class="l-body">
-      Do you want to install this application? It does not require any special access.
+      {#if installing}
+        Installing…
+        {@render progress()}
+      {:else}
+        Do you want to install this application? It does not require any special access.
+      {/if}
     </div>
     <div class="grow"></div>
-    <div class="l-actions"><span>CANCEL</span><span class="m-target">INSTALL</span></div>
+    {#if !installing}
+      <div class="l-actions">
+        <span>CANCEL</span><span class="m-target" class:on>INSTALL{#if t.at === "tap"}<Tap />{/if}</span>
+      </div>
+    {/if}
   </Phone>
 {:else if skin === "samsung"}
-  <Phone {skin} scrim>
+  <Phone {skin} scrim dim={t.at === "fade"}>
     <div class="s-dialog">
       <div class="game"></div>
       <div class="s-name">Hay Day</div>
-      <div class="s-body">Do you want to install this app?</div>
-      <div class="s-actions"><span>Cancel</span><span class="bar"></span><span class="m-target">Install</span></div>
+      {#if installing}
+        <div class="s-body">Installing…</div>
+        {@render progress()}
+      {:else}
+        <div class="s-body">Do you want to install this app?</div>
+        <div class="s-actions">
+          <span>Cancel</span><span class="bar"></span><span class="m-target" class:on
+            >Install{#if t.at === "tap"}<Tap />{/if}</span
+          >
+        </div>
+      {/if}
     </div>
   </Phone>
 {:else}
-  <Phone {skin} scrim>
+  <Phone {skin} scrim dim={t.at === "fade"}>
     <div class="p-dialog">
       <div class="p-head"><div class="game"></div><span>Hay Day</span></div>
-      <div class="p-body">Do you want to install this app?</div>
-      <div class="p-actions"><span>Cancel</span><span class="m-target">Install</span></div>
+      {#if installing}
+        <div class="p-body">Installing…</div>
+        {@render progress()}
+      {:else}
+        <div class="p-body">Do you want to install this app?</div>
+        <div class="p-actions">
+          <span>Cancel</span><span class="m-target" class:on>Install{#if t.at === "tap"}<Tap />{/if}</span>
+        </div>
+      {/if}
     </div>
   </Phone>
 {/if}
@@ -66,6 +114,29 @@
     flex: 1;
   }
 
+  .progress {
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 0.3rem 0 0.8rem;
+    background: color-mix(in srgb, var(--m-primary) 25%, transparent);
+  }
+  .progress span {
+    display: block;
+    width: 40%;
+    height: 100%;
+    background: var(--m-primary);
+    animation: m-bar 1.2s ease-in-out infinite;
+  }
+  @keyframes m-bar {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
   .p-dialog,
   .s-dialog {
     position: relative;

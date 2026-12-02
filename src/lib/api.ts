@@ -108,6 +108,8 @@ export interface DeviceInfo {
   brand: string;
   sdkInt: number;
   xiaomiOs: string | null;
+  /** Package name of the default browser, or null when Android would ask. */
+  defaultBrowser: string | null;
 }
 
 export interface AppInfo {

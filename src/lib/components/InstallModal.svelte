@@ -30,23 +30,24 @@
 <dialog bind:this={dialog} oncancel={(e) => (e.preventDefault(), oncancel())} aria-labelledby="install-modal-title">
   <div class="sheet">
     <h2 id="install-modal-title">Before you install</h2>
-    <p class="small muted">Android will show these screens next.</p>
 
-    <section>
-      <h3><span class="n">1</span> Confirm the install</h3>
-      <p class="small">{installText}</p>
-      <InstallerScreen {skin} />
-    </section>
+    {#if open}
+      <!-- Mounted only while open, so the animations start from the top. -->
+      <section>
+        <h3><span class="n">1</span> Confirm the install</h3>
+        <p class="small">{installText}</p>
+        <InstallerScreen {skin} />
+      </section>
 
-    <section>
-      <h3><span class="n">2</span> Get past Google Play Protect</h3>
-      <p class="small">
-        Play Protect may block the game because it was made for an older Android. Tap <strong>More details</strong>…
-      </p>
-      <PlayProtectScreen {skin} expanded={false} />
-      <p class="small then">…then <strong>Install anyway</strong>. Do not tap OK: that cancels the install.</p>
-      <PlayProtectScreen {skin} expanded={true} />
-    </section>
+      <section>
+        <h3><span class="n">2</span> Get past Google Play Protect</h3>
+        <p class="small">
+          Play Protect may block the game because it was made for an older Android. Tap <strong>More details</strong>,
+          then <strong>Install anyway</strong>. Do not tap OK: that cancels the install.
+        </p>
+        <PlayProtectScreen {skin} />
+      </section>
+    {/if}
 
     <div class="actions">
       <button onclick={oncancel}>Cancel</button>
@@ -60,7 +61,9 @@
     border: none;
     padding: 0;
     width: min(560px, calc(100vw - 2rem));
-    max-height: calc(100vh - 3rem);
+    /* Centred between the status bar and the navigation bar, not under them. */
+    inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem);
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
@@ -93,9 +96,6 @@
     font-size: 0.75rem;
     background: var(--accent);
     color: var(--on-accent);
-  }
-  .then {
-    margin-top: 0.8rem;
   }
   .actions {
     position: sticky;

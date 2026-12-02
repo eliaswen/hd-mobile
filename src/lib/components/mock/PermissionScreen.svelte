@@ -1,9 +1,14 @@
 <script lang="ts">
   // The "Install unknown apps" screen for this app, as each skin draws it.
+  // Animated: tap the switch, it turns on, then go back. Android 7 asks
+  // to confirm a warning first.
   import appIcon from "../../../../assets/icon.svg";
   import { getVersion } from "@tauri-apps/api/app";
+  import { fade } from "svelte/transition";
   import type { Skin } from "../../skin";
   import Phone from "./Phone.svelte";
+  import Tap from "./Tap.svelte";
+  import { ms, timeline } from "./timeline.svelte";
 
   let { skin }: { skin: Skin } = $props();
   // The version Android shows: the package's, not the Rust crate's.
@@ -14,70 +19,119 @@
   );
   const warning =
     "Your phone and personal data are more vulnerable to attack by unknown apps. By installing apps from this source, you agree that you are responsible for any damage to your phone or loss of data that may result from their use.";
+
+  type Scene = "idle" | "tap" | "warn" | "ok" | "on" | "back" | "fade";
+  const t = timeline<Scene>(() =>
+    skin === "legacy"
+      ? [
+          ["idle", 1000],
+          ["tap", 950],
+          ["warn", 650],
+          ["ok", 950],
+          ["on", 1500],
+          ["fade", 450],
+        ]
+      : [
+          ["idle", 1000],
+          ["tap", 950],
+          ["on", 1000],
+          ["back", 950],
+          ["fade", 450],
+        ],
+  );
+  const target = $derived(t.at === "idle" || t.at === "tap");
+  const on = $derived(t.reached("on"));
+  const tapping = $derived(t.at === "tap");
 </script>
 
+{#snippet back(glyph: string)}
+  <span class="back m-target" class:on={t.at === "back"}>{glyph}{#if t.at === "back"}<Tap />{/if}</span>
+{/snippet}
+
 {#if skin === "legacy"}
-  <Phone {skin}>
+  <Phone {skin} dim={t.at === "fade"}>
     <div class="l-bar">Security</div>
     <div class="l-row"><div>Screen lock</div><div class="sub">Pattern</div></div>
     <div class="l-cat">Device administration</div>
-    <div class="l-row split m-target">
+    <div class="l-row split m-target" class:on={target}>
       <div>
         <div>Unknown sources</div>
         <div class="sub">Allow installation of apps from unknown sources</div>
       </div>
-      <span class="sw legacy-sw"></span>
+      <span class="sw legacy-sw" class:on>{#if tapping}<Tap />{/if}</span>
     </div>
     <div class="l-row"><div>Encryption &amp; credentials</div></div>
+    {#if t.at === "warn" || t.at === "ok"}
+      <div class="l-scrim" transition:fade={{ duration: ms(200) }}>
+        <div class="l-dialog">
+          <div class="l-title">Unknown sources</div>
+          <div class="l-text">
+            Your phone and personal data are more vulnerable to attack by apps from unknown sources.
+          </div>
+          <div class="l-actions">
+            <span>CANCEL</span><span class="m-target" class:on={true}>OK{#if t.at === "ok"}<Tap />{/if}</span>
+          </div>
+        </div>
+      </div>
+    {/if}
   </Phone>
 {:else if skin === "samsung"}
-  <Phone {skin}>
+  <Phone {skin} dim={t.at === "fade"}>
     <div class="s-head">Install unknown apps</div>
-    <div class="s-nav">‹</div>
+    <div class="s-nav">{@render back("‹")}</div>
     <div class="s-card">
       <div class="s-app"><img src={appIcon} alt="" /> <span>hd-mobile</span></div>
     </div>
-    <div class="s-card split m-target">
+    <div class="s-card split m-target" class:on={target}>
       <span>Allow from this source</span>
-      <span class="sw samsung-sw"></span>
+      <span class="sw samsung-sw" class:on>{#if tapping}<Tap />{/if}</span>
     </div>
     <div class="s-note">{warning}</div>
   </Phone>
 {:else if skin === "xiaomi"}
-  <Phone {skin}>
-    <div class="x-nav">‹</div>
+  <Phone {skin} dim={t.at === "fade"}>
+    <div class="x-nav">{@render back("‹")}</div>
     <div class="x-title">Install unknown apps</div>
-    <div class="x-app"><img src={appIcon} alt="" /><div><div class="strong">hd-mobile</div><div class="sub">{version}</div></div></div>
-    <div class="x-row split m-target">
+    <div class="x-app">
+      <img src={appIcon} alt="" />
+      <div><div class="strong">hd-mobile</div><div class="sub">{version}</div></div>
+    </div>
+    <div class="x-row split m-target" class:on={target}>
       <span>Allow from this source</span>
-      <span class="sw xiaomi-sw"></span>
+      <span class="sw xiaomi-sw" class:on>{#if tapping}<Tap />{/if}</span>
     </div>
     <div class="x-note">{warning}</div>
   </Phone>
 {:else if skin === "oppo"}
-  <Phone {skin}>
-    <div class="o-nav">←</div>
+  <Phone {skin} dim={t.at === "fade"}>
+    <div class="o-nav">{@render back("←")}</div>
     <div class="o-title">Install unknown apps</div>
     <div class="o-card">
-      <div class="o-app"><img src={appIcon} alt="" /><div><div class="strong">hd-mobile</div><div class="sub">{version}</div></div></div>
-      <div class="o-row split m-target">
+      <div class="o-app">
+        <img src={appIcon} alt="" />
+        <div><div class="strong">hd-mobile</div><div class="sub">{version}</div></div>
+      </div>
+      <div class="o-row split m-target" class:on={target}>
         <span>Allow from this source</span>
-        <span class="sw oppo-sw"></span>
+        <span class="sw oppo-sw" class:on>{#if tapping}<Tap />{/if}</span>
       </div>
     </div>
     <div class="o-note">{warning}</div>
   </Phone>
 {:else}
-  <Phone {skin}>
-    <div class="p-top"><span class="p-back">←</span><span>Install unknown apps</span></div>
+  <Phone {skin} dim={t.at === "fade"}>
+    <div class="p-top">
+      <span class="p-back m-target" class:on={t.at === "back"}>←{#if t.at === "back"}<Tap />{/if}</span>
+      <span>Install unknown apps</span>
+    </div>
     <div class="p-app">
       <img src={appIcon} alt="" />
       <div class="p-name">hd-mobile</div>
       <div class="sub">{version}</div>
     </div>
-    <div class="p-card split m-target">
+    <div class="p-card split m-target" class:on={target}>
       <span>Allow from this source</span>
-      <span class="sw pixel-sw"></span>
+      <span class="sw pixel-sw" class:on>{#if tapping}<Tap />{/if}</span>
     </div>
     <div class="p-note"><div class="info">ⓘ</div>{warning}</div>
   </Phone>
@@ -105,16 +159,32 @@
     gap: 0.6rem;
   }
 
-  /* Switches, all off. */
+  /* Switches: off, then `.on` once tapped. */
   .sw {
     flex: none;
     position: relative;
     display: inline-block;
+    transition:
+      background-color 0.25s ease,
+      border-color 0.25s ease;
   }
   .sw::after {
     content: "";
     position: absolute;
     border-radius: 50%;
+    transition:
+      left 0.25s ease,
+      top 0.25s ease,
+      width 0.25s ease,
+      height 0.25s ease,
+      background-color 0.25s ease,
+      border-color 0.25s ease;
+  }
+  .back {
+    display: inline-grid;
+    place-items: center;
+    min-width: 30px;
+    min-height: 30px;
   }
   .pixel-sw {
     width: 42px;
@@ -135,6 +205,19 @@
     display: grid;
     place-items: center;
   }
+  .pixel-sw.on {
+    background: var(--m-primary);
+    border-color: var(--m-primary);
+  }
+  .pixel-sw.on::after {
+    content: "✓";
+    width: 20px;
+    height: 20px;
+    top: 1px;
+    left: 17px;
+    background: var(--m-on-primary);
+    color: var(--m-primary);
+  }
   .samsung-sw {
     width: 38px;
     height: 20px;
@@ -149,6 +232,13 @@
     background: #fff;
     border: 1.5px solid #8e8e8e;
     box-sizing: border-box;
+  }
+  .samsung-sw.on {
+    background: var(--m-primary);
+  }
+  .samsung-sw.on::after {
+    left: 18px;
+    border-color: var(--m-primary);
   }
   .xiaomi-sw,
   .oppo-sw {
@@ -166,6 +256,14 @@
     background: #fff;
     box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
   }
+  .xiaomi-sw.on,
+  .oppo-sw.on {
+    background: var(--m-primary);
+  }
+  .xiaomi-sw.on::after,
+  .oppo-sw.on::after {
+    left: 21px;
+  }
   .legacy-sw {
     width: 30px;
     height: 12px;
@@ -179,6 +277,14 @@
     left: -2px;
     background: #f1f1f1;
     box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  }
+
+  .legacy-sw.on {
+    background: color-mix(in srgb, var(--m-primary) 45%, transparent);
+  }
+  .legacy-sw.on::after {
+    left: 14px;
+    background: var(--m-primary);
   }
 
   /* Stock Android 16 (Material 3 Expressive). */
@@ -335,6 +441,41 @@
     font-size: 0.72rem;
     font-weight: 600;
     padding: 0.7rem 0.9rem 0.1rem;
+  }
+  .l-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: 0.8rem;
+    background: rgb(0 0 0 / 45%);
+  }
+  .l-dialog {
+    background: var(--m-dialog);
+    border-radius: 2px;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 35%);
+    padding: 1rem 1rem 0.4rem;
+  }
+  .l-title {
+    font-size: 1rem;
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+  }
+  .l-text {
+    color: var(--m-sub);
+    font-size: 0.78rem;
+  }
+  .l-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+    color: var(--m-primary);
+    font-weight: 600;
+  }
+  .l-actions span {
+    padding: 0.45rem 0.7rem;
   }
   .l-row {
     padding: 0.6rem 0.9rem;

@@ -1,15 +1,24 @@
 <script lang="ts">
   // A phone outline for the drawn system screens. `scrim` dims the screen
-  // behind a dialog, as Android does.
+  // behind a dialog, as Android does; `dim` fades the screen out so a
+  // looping animation can restart without a jump. Elements with
+  // `m-target on` are outlined: the next thing to tap.
   import type { Snippet } from "svelte";
   import type { Skin } from "../../skin";
 
-  let { skin, scrim = false, children }: { skin: Skin; scrim?: boolean; children: Snippet } = $props();
+  let {
+    skin,
+    scrim = false,
+    dim = false,
+    height,
+    children,
+  }: { skin: Skin; scrim?: boolean; dim?: boolean; height?: string; children: Snippet } = $props();
 </script>
 
-<div class="phone {skin}" class:scrim aria-hidden="true">
+<!-- `height` fixes the screen's size when an animation would resize it. -->
+<div class="phone {skin}" class:scrim style:min-height={height} aria-hidden="true">
   <div class="status"><span>12:30</span><span class="icons">▾ ▴ ▮</span></div>
-  <div class="content">
+  <div class="content" class:dim>
     {@render children()}
   </div>
 </div>
@@ -38,6 +47,8 @@
     font-size: 0.78rem;
     line-height: 1.4;
     position: relative;
+    /* Keeps the tap markers inside the drawing: under the app's own bars. */
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     min-height: 300px;
@@ -130,6 +141,10 @@
     display: flex;
     flex-direction: column;
     position: relative;
+    transition: opacity 0.35s ease;
+  }
+  .content.dim {
+    opacity: 0;
   }
   .scrim .content {
     justify-content: center;
@@ -143,20 +158,23 @@
     background: rgb(0 0 0 / 45%);
   }
   .phone :global(.m-target) {
+    position: relative;
     border-radius: 14px;
-    outline: 2.5px solid var(--accent);
+    outline: 2.5px solid transparent;
     outline-offset: 2px;
-    animation: m-pulse 1.6s ease-in-out infinite;
+    transition:
+      outline-color 0.3s ease,
+      outline-offset 0.3s ease;
   }
-  @keyframes m-pulse {
-    50% {
-      outline-offset: 5px;
-      outline-color: color-mix(in srgb, var(--accent) 40%, transparent);
-    }
+  .phone :global(.m-target.on) {
+    outline-color: var(--accent);
+    outline-offset: 4px;
   }
   @media (prefers-reduced-motion: reduce) {
-    .phone :global(.m-target) {
-      animation: none;
+    .phone :global(*),
+    .phone :global(*::after),
+    .content {
+      transition: none !important;
     }
   }
 </style>

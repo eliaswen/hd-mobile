@@ -76,7 +76,28 @@ class HdAndroidPlugin(private val activity: Activity) : Plugin(activity) {
             !hyperOs.isNullOrEmpty() -> result.put("xiaomiOs", "HyperOS $hyperOs")
             !miui.isNullOrEmpty() -> result.put("xiaomiOs", "MIUI $miui")
         }
+        defaultBrowser()?.let { result.put("defaultBrowser", it) }
         invoke.resolve(result)
+    }
+
+    /**
+     * The package that opens web links without asking, or null when the user
+     * has not picked one (Android then shows a chooser) or none is installed.
+     */
+    @Suppress("DEPRECATION")
+    private fun defaultBrowser(): String? = try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.apkmirror.com/"))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        val pm = activity.packageManager
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+        } else {
+            pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        }
+        // With no default, the match is the system's chooser ("android" or a resolver package).
+        info?.activityInfo?.packageName?.takeUnless { it == "android" || it.contains("resolver") }
+    } catch (_: Exception) {
+        null
     }
 
     /** A read-only system property, or null. Apps may read these through the hidden API. */
