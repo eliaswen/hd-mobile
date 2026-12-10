@@ -181,7 +181,7 @@ jobs:
           rm -f src-tauri/gen/android/keystore.properties
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android
           path: dist/*.apk
