@@ -188,6 +188,33 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  verify_apk_handoff:
+    name: Verify unsigned APK handoff
+    needs: [release_metadata, android]
+    if: github.event_name != 'workflow_dispatch' && needs.release_metadata.outputs.is_release == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Download APK with the candidate release downloader
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Verify the unsigned APK
+        shell: bash
+        run: |
+          shopt -s nullglob dotglob
+          files=(dist/*)
+          expected="dist/${PACKAGE}-dev-unsigned.apk"
+          if [[ ${#files[@]} -ne 1 || "${files[0]:-}" != "$expected" || ! -f "$expected" || ! -s "$expected" ]]; then
+            echo "::error::Expected exactly one nonempty unsigned APK"
+            exit 1
+          fi
+          unzip -tq "$expected"
+
   release:
     name: Create release
     needs: [release_metadata, test, android]
