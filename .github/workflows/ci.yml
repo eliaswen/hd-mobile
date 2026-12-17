@@ -307,7 +307,7 @@ jobs:
               messages: [
                 {
                   role: "system",
-                  content: "You write release notes for hd-mobile, an Android app that patches a game APK, installs it and runs a private game server on the same phone. Summarize the commits you are given as 3 to 8 Markdown bullet points for people who use the app. Group related commits, lead with features and fixes, and leave out docs, CI and chore commits unless they matter to users. Describe only changes that appear in the commits. Output only the bullet points: no heading, no introduction, no closing remark."
+                  content: "You write release notes for hd-mobile, an Android app that patches a game APK, installs it and runs a private game server on the same phone. Summarize the commits you are given as 3 to 8 Markdown bullet points for people who use the app. Group related commits, lead with features and fixes, and leave out docs, CI and chore commits unless they matter to users (if any hd-* deps are updated, that absolutely matters, those basically contain the code). Describe only changes that appear in the commits. Output only the bullet points: no heading, no introduction, no closing remark."
                 },
                 {
                   role: "user",
