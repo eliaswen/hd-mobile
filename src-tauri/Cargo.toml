@@ -23,7 +23,7 @@ tauri-plugin-hd-android = { path = "../plugins/tauri-plugin-hd-android" }
 
 hd-patcher = { git = "https://github.com/eliaswen/hd-patcher", tag = "0.2.0" }
 hd-dumper = { git = "https://github.com/eliaswen/hd-dumper", tag = "0.2.0" }
-hd-server = { git = "https://github.com/eliaswen/hd-server", tag = "0.3.0" }
+hd-server = { git = "https://github.com/eliaswen/hd-server", tag = "0.3.2" }
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
@@ -37,6 +37,16 @@ getrandom = "0.4"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_log-sys = "0.3"
+
+[target."cfg(windows)".dependencies]
+winreg = "0.56.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+
+[target."cfg(not(android))".dependencies]
+sysinfo = "0.40.5"
 
 [dev-dependencies]
 tempfile = "3"
