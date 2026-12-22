@@ -39,9 +39,12 @@ pub trait Platform: Send + Sync + 'static {
 #[cfg(not(target_os = "android"))]
 pub const ANDROID_ONLY: &str = "This only works on Android.";
 
-/// Desktop builds (`tauri dev` for UI work): every device call fails clearly.
+/// Desktop builds (`tauri dev` for UI work): some calls are reproduced, others return clean errors.
 #[cfg(not(target_os = "android"))]
 pub struct Desktop;
+
+#[cfg(not(target_os = "android"))]
+use sysinfo::Product;
 
 #[cfg(not(target_os = "android"))]
 impl Platform for Desktop {
@@ -52,7 +55,13 @@ impl Platform for Desktop {
         bail!(ANDROID_ONLY)
     }
     fn device_info(&self) -> Result<DeviceInfo> {
-        bail!(ANDROID_ONLY)
+        Ok(DeviceInfo {
+            manufacturer: Product::vendor_name().unwrap_or_else(|_| "unknown manufacturer".to_string()),
+            brand: Product::family().unwrap_or_else(|_| "unknown brand".to_string()),
+            sdk_int: -1,
+            xiaomi_os: None,
+            default_browser: get_default_browser(),
+        })
     }
     fn package_info(&self, _: &str) -> Result<PackageInfo> {
         bail!(ANDROID_ONLY)
@@ -87,6 +96,52 @@ impl Platform for Desktop {
     fn open_url(&self, _: &str) -> Result<()> {
         bail!(ANDROID_ONLY)
     }
+}
+
+#[cfg(target_os = "linux")]
+fn get_default_browser() -> Option<String> {
+    let output = std::process::Command::new("xdg-settings")
+        .args(["get", "default-web-browser"])
+        .output()
+        .ok()?;
+
+    if !output.status.success() {
+        return None;
+    }
+
+    let browser = String::from_utf8(output.stdout).ok()?;
+    let browser = browser.trim();
+
+    (!browser.is_empty()).then(|| browser.to_owned())
+}
+
+#[cfg(target_os = "windows")]
+fn get_default_browser() -> Option<String> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+
+    let key = hkcu.open_subkey(
+        r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice"
+    ).ok()?;
+
+    key.get_value::<String, _>("ProgId").ok()
+}
+
+#[cfg(target_os = "macos")]
+fn get_default_browser() -> Option<String> {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSBundle, NSString, NSURL};
+
+    let url = NSURL::URLWithString(
+        &NSString::from_str("https://example.com"),
+    )?;
+
+    let workspace = NSWorkspace::sharedWorkspace();
+    let app_url = workspace.URLForApplicationToOpenURL(&url)?;
+    let bundle = NSBundle::bundleWithURL(&app_url)?;
+
+    bundle.bundleIdentifier().map(|id| id.to_string())
 }
 
 #[cfg(target_os = "android")]
