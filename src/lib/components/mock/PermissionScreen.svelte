@@ -45,7 +45,7 @@
 </script>
 
 {#snippet back(glyph: string)}
-  <span class="back m-target" class:on={t.at === "back"}>{glyph}{#if t.at === "back"}<Tap />{/if}</span>
+  <span class={["back m-target", { on: t.at === "back" }]}>{glyph}{#if t.at === "back"}<Tap />{/if}</span>
 {/snippet}
 
 {#if skin === "legacy"}
@@ -53,12 +53,12 @@
     <div class="l-bar">Security</div>
     <div class="l-row"><div>Screen lock</div><div class="sub">Pattern</div></div>
     <div class="l-cat">Device administration</div>
-    <div class="l-row split m-target" class:on={target}>
+    <div class={["l-row split m-target", { on: target }]}>
       <div>
         <div>Unknown sources</div>
         <div class="sub">Allow installation of apps from unknown sources</div>
       </div>
-      <span class="sw legacy-sw" class:on>{#if tapping}<Tap />{/if}</span>
+      <span class={["sw legacy-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
     </div>
     <div class="l-row"><div>Encryption &amp; credentials</div></div>
     {#if t.at === "warn" || t.at === "ok"}
@@ -69,7 +69,7 @@
             Your phone and personal data are more vulnerable to attack by apps from unknown sources.
           </div>
           <div class="l-actions">
-            <span>CANCEL</span><span class="m-target" class:on={true}>OK{#if t.at === "ok"}<Tap />{/if}</span>
+            <span>CANCEL</span><span class={["m-target", { on: true }]}>OK{#if t.at === "ok"}<Tap />{/if}</span>
           </div>
         </div>
       </div>
@@ -82,9 +82,9 @@
     <div class="s-card">
       <div class="s-app"><img src={appIcon} alt="" /> <span>hd-mobile</span></div>
     </div>
-    <div class="s-card split m-target" class:on={target}>
+    <div class={["s-card split m-target", { on: target }]}>
       <span>Allow from this source</span>
-      <span class="sw samsung-sw" class:on>{#if tapping}<Tap />{/if}</span>
+      <span class={["sw samsung-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
     </div>
     <div class="s-note">{warning}</div>
   </Phone>
@@ -96,9 +96,9 @@
       <img src={appIcon} alt="" />
       <div><div class="strong">hd-mobile</div><div class="sub">{version}</div></div>
     </div>
-    <div class="x-row split m-target" class:on={target}>
+    <div class={["x-row split m-target", { on: target }]}>
       <span>Allow from this source</span>
-      <span class="sw xiaomi-sw" class:on>{#if tapping}<Tap />{/if}</span>
+      <span class={["sw xiaomi-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
     </div>
     <div class="x-note">{warning}</div>
   </Phone>
@@ -111,9 +111,9 @@
         <img src={appIcon} alt="" />
         <div><div class="strong">hd-mobile</div><div class="sub">{version}</div></div>
       </div>
-      <div class="o-row split m-target" class:on={target}>
+      <div class={["o-row split m-target", { on: target }]}>
         <span>Allow from this source</span>
-        <span class="sw oppo-sw" class:on>{#if tapping}<Tap />{/if}</span>
+        <span class={["sw oppo-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
       </div>
     </div>
     <div class="o-note">{warning}</div>
@@ -121,7 +121,7 @@
 {:else}
   <Phone {skin} dim={t.at === "fade"}>
     <div class="p-top">
-      <span class="p-back m-target" class:on={t.at === "back"}>←{#if t.at === "back"}<Tap />{/if}</span>
+      <span class={["p-back m-target", { on: t.at === "back" }]}>←{#if t.at === "back"}<Tap />{/if}</span>
       <span>Install unknown apps</span>
     </div>
     <div class="p-app">
@@ -129,9 +129,9 @@
       <div class="p-name">hd-mobile</div>
       <div class="sub">{version}</div>
     </div>
-    <div class="p-card split m-target" class:on={target}>
+    <div class={["p-card split m-target", { on: target }]}>
       <span>Allow from this source</span>
-      <span class="sw pixel-sw" class:on>{#if tapping}<Tap />{/if}</span>
+      <span class={["sw pixel-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
     </div>
     <div class="p-note"><div class="info">ⓘ</div>{warning}</div>
   </Phone>
