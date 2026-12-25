@@ -14,7 +14,7 @@ use crate::logging::now_millis;
 use crate::paths::Paths;
 use crate::platform::Platform;
 use crate::setup::{
-    ApkVerdict, BOOTSTRAP_URL, GAME_HOST, GAME_PACKAGE, GAME_PORT, GameStatus, InstallRecord,
+    ApkVerdict, BOOTSTRAP_URL, GAME_HOST, GAME_LABEL, GAME_PACKAGE, GAME_PORT, GameStatus, InstallRecord,
     PatchRecord, PickedApk, ResourcesRecord, classify_apk, classify_game,
 };
 
@@ -232,7 +232,10 @@ pub fn patch(paths: &Paths, apk: &Path, abis: Vec<String>, progress: &mut Forwar
             allow_local_ranges: true,
             bootstrap_url: Some(BOOTSTRAP_URL.into()),
         }),
-        identity: None,
+        identity: Some(hd_patcher::AppIdentity {
+            package: GAME_PACKAGE.into(),
+            label: GAME_LABEL.into(),
+        }),
     };
     let output = paths.patched_apk();
     let report = hd_patcher::patch(apk, &output, &options, &signing, progress).context("patching the APK")?;
@@ -244,13 +247,14 @@ pub fn patch(paths: &Paths, apk: &Path, abis: Vec<String>, progress: &mut Forwar
         certificate_sha256: report.certificate_sha256,
         server_key: crate::server::hex(&key),
         abis,
+        package: GAME_PACKAGE.into(),
         at: now_millis(),
     })
 }
 
-/// The installed game's status.
-pub fn game_status(platform: &dyn Platform, own_certificate: Option<&str>) -> Result<GameStatus> {
-    let info = platform.package_info(GAME_PACKAGE)?;
+/// The status of the game installed as `package`.
+pub fn game_status(platform: &dyn Platform, package: &str, own_certificate: Option<&str>) -> Result<GameStatus> {
+    let info = platform.package_info(package)?;
     Ok(classify_game(info.installed, &info.certificates, own_certificate))
 }
 
@@ -271,6 +275,7 @@ pub enum InstallOutcome {
 pub fn install(
     platform: &dyn Platform,
     paths: &Paths,
+    package: &str,
     own_certificate: &str,
     patcher_version: &str,
     cancel: &AtomicBool,
@@ -280,7 +285,7 @@ pub fn install(
     if !apk.is_file() {
         bail!("The patched APK is gone. Run the Patch step again.");
     }
-    match game_status(platform, Some(own_certificate))? {
+    match game_status(platform, package, Some(own_certificate))? {
         status @ (GameStatus::Original | GameStatus::Foreign) => {
             return Ok(InstallOutcome::NeedsUninstall { status });
         }
@@ -317,7 +322,7 @@ pub fn install(
         }
         std::thread::sleep(poll);
     }
-    if game_status(platform, Some(own_certificate))? != GameStatus::Patched {
+    if game_status(platform, package, Some(own_certificate))? != GameStatus::Patched {
         return Ok(InstallOutcome::Failed {
             message: "The installer reported success, but the installed game is not the patched one.".into(),
         });
@@ -365,11 +370,11 @@ mod tests {
     const POLL: Duration = Duration::from_millis(1);
 
     #[test]
-    fn an_original_game_must_be_uninstalled_first() {
+    fn a_conflicting_game_must_be_uninstalled_first() {
         let (_d, paths) = paths_with_patched_apk();
         let mock = Mock::default();
         *mock.package.lock().unwrap() = installed(crate::setup::ORIGINAL_CERTIFICATE);
-        let outcome = install(&mock, &paths, "own", "1", &AtomicBool::new(false), POLL).unwrap();
+        let outcome = install(&mock, &paths, GAME_PACKAGE, "own", "1", &AtomicBool::new(false), POLL).unwrap();
         assert_eq!(
             outcome,
             InstallOutcome::NeedsUninstall {
@@ -380,10 +385,22 @@ mod tests {
     }
 
     #[test]
+    fn the_original_game_may_stay_installed() {
+        let (_d, paths) = paths_with_patched_apk();
+        let mock = Mock {
+            package_name: Some(crate::setup::ORIGINAL_PACKAGE),
+            ..Mock::default()
+        };
+        *mock.package.lock().unwrap() = installed(crate::setup::ORIGINAL_CERTIFICATE);
+        let outcome = install(&mock, &paths, GAME_PACKAGE, "own", "1", &AtomicBool::new(false), POLL).unwrap();
+        assert_eq!(outcome, InstallOutcome::NeedsPermission);
+    }
+
+    #[test]
     fn the_install_permission_is_asked_for() {
         let (_d, paths) = paths_with_patched_apk();
         let mock = Mock::default();
-        let outcome = install(&mock, &paths, "own", "1", &AtomicBool::new(false), POLL).unwrap();
+        let outcome = install(&mock, &paths, GAME_PACKAGE, "own", "1", &AtomicBool::new(false), POLL).unwrap();
         assert_eq!(outcome, InstallOutcome::NeedsPermission);
     }
 
@@ -396,7 +413,7 @@ mod tests {
         // An earlier patched build is installed: a re-patch installs as an
         // update, and afterwards the certificate still matches.
         *mock.package.lock().unwrap() = installed("own");
-        let outcome = install(&mock, &paths, "own", "0.2.0", &AtomicBool::new(false), POLL).unwrap();
+        let outcome = install(&mock, &paths, GAME_PACKAGE, "own", "0.2.0", &AtomicBool::new(false), POLL).unwrap();
         match outcome {
             InstallOutcome::Installed { record } => assert_eq!(record.patcher_version, "0.2.0"),
             other => panic!("unexpected {other:?}"),
@@ -410,7 +427,7 @@ mod tests {
         let mock = Mock::default();
         *mock.can_install.lock().unwrap() = true;
         *mock.install_statuses.lock().unwrap() = vec![status("success")];
-        let outcome = install(&mock, &paths, "own", "1", &AtomicBool::new(false), POLL).unwrap();
+        let outcome = install(&mock, &paths, GAME_PACKAGE, "own", "1", &AtomicBool::new(false), POLL).unwrap();
         assert!(matches!(outcome, InstallOutcome::Failed { .. }));
     }
 
@@ -421,14 +438,14 @@ mod tests {
         *mock.can_install.lock().unwrap() = true;
         *mock.install_statuses.lock().unwrap() = vec![status("aborted")];
         assert_eq!(
-            install(&mock, &paths, "own", "1", &AtomicBool::new(false), POLL).unwrap(),
+            install(&mock, &paths, GAME_PACKAGE, "own", "1", &AtomicBool::new(false), POLL).unwrap(),
             InstallOutcome::Cancelled
         );
         *mock.install_statuses.lock().unwrap() = vec![InstallStatus {
             state: "failure".into(),
             message: Some("INSTALL_FAILED_UPDATE_INCOMPATIBLE".into()),
         }];
-        let outcome = install(&mock, &paths, "own", "1", &AtomicBool::new(false), POLL).unwrap();
+        let outcome = install(&mock, &paths, GAME_PACKAGE, "own", "1", &AtomicBool::new(false), POLL).unwrap();
         assert!(matches!(outcome, InstallOutcome::Failed { message } if message.contains("INCOMPATIBLE")));
     }
 
@@ -444,7 +461,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(30));
             setter.store(true, Ordering::SeqCst);
         });
-        let outcome = install(&mock, &paths, "own", "1", &cancel, POLL).unwrap();
+        let outcome = install(&mock, &paths, GAME_PACKAGE, "own", "1", &cancel, POLL).unwrap();
         handle.join().unwrap();
         assert_eq!(outcome, InstallOutcome::Cancelled);
     }

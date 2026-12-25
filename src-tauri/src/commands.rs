@@ -289,6 +289,7 @@ pub async fn install_game(state: State<'_, App>) -> CmdResult<InstallOutcome> {
         steps::install(
             &*platform,
             &paths,
+            &patch.package,
             &patch.certificate_sha256,
             &patch.patcher_version,
             &cancel,
@@ -316,7 +317,7 @@ pub fn cancel_install(state: State<'_, App>) {
 pub async fn request_uninstall(state: State<'_, App>) -> CmdResult<()> {
     state
         .platform
-        .request_uninstall(crate::setup::GAME_PACKAGE)
+        .request_uninstall(state.settings().setup.game_package())
         .map_err(|e| fail("uninstall", e))
 }
 
@@ -366,7 +367,7 @@ pub async fn game_status(state: State<'_, App>) -> CmdResult<GameView> {
         .map_err(|e| fail("signing certificate", e))?;
     let info = state
         .platform
-        .package_info(crate::setup::GAME_PACKAGE)
+        .package_info(state.settings().setup.game_package())
         .map_err(|e| fail("game status", e))?;
     let status = crate::setup::classify_game(info.installed, &info.certificates, certificate.as_deref());
     Ok(GameView {
@@ -395,7 +396,7 @@ pub async fn server_start(state: State<'_, App>) -> CmdResult<()> {
 pub async fn launch_game(state: State<'_, App>) -> CmdResult<()> {
     state
         .platform
-        .launch_app(crate::setup::GAME_PACKAGE)
+        .launch_app(state.settings().setup.game_package())
         .map_err(|e| fail("open game", e))
 }
 

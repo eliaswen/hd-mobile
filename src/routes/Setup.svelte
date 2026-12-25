@@ -323,6 +323,7 @@
       {#if st === "current"}
         <p class="small">
           Points the game at the server on this phone (127.0.0.1, port 9339) and signs it with this app's own key.
+          It becomes a separate app, <strong>Hay Day 1.43.150</strong>, so the original game can stay installed.
         </p>
         <button class="primary" onclick={patch} disabled={running !== null}>
           {running === "patch" ? "Patching…" : "Patch"}

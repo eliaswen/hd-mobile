@@ -21,6 +21,7 @@ export interface PatchRecord {
   certificateSha256: string;
   serverKey: string;
   abis: string[];
+  package: string;
   at: number;
 }
 export interface InstallRecord {

@@ -221,7 +221,13 @@
   {#if outdated.patch}
     <div class="notice warn">
       The game was patched by hd-patcher {app.setup?.records.patch?.patcherVersion}; this build has
-      {app.info?.versions.patcher}. Re-patching installs as an update and keeps your game data.
+      {app.info?.versions.patcher}.
+      {#if app.setup?.records.patch?.package === "com.supercell.hayday"}
+        Re-patching installs the game as a separate app, “Hay Day 1.43.150”, which starts without your current game's
+        local data. The current game stays installed.
+      {:else}
+        Re-patching installs as an update and keeps your game data.
+      {/if}
       <div><button class="link" onclick={() => redo("patch")}>Patch again</button></div>
     </div>
   {/if}

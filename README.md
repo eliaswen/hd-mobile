@@ -22,16 +22,17 @@ it.
    2. *Generate resources*: [hd-dumper](https://github.com/eliaswen/hd-dumper)
       extracts the server's data tables from the APK.
    3. *Patch*: [hd-patcher](https://github.com/eliaswen/hd-patcher) points
-      the game at `127.0.0.1`, embeds the server's key and signs the APK with
-      a key that belongs to this install.
+      the game at `127.0.0.1`, embeds the server's key, renames the app to
+      *Hay Day 1.43.150* (`com.supercell.hayday.v1_43_150`) and signs the APK
+      with a key that belongs to this install.
    4. *Allow installs*: Android's "Install unknown apps" switch for this
       app, shown with a drawing of the screen for the phone's skin (stock
       Android, Samsung, Xiaomi, OPPO/OnePlus/realme or Android 7).
    5. *Install* through Android's package installer. Before it opens, a
       pop-up shows the installer's prompt and Google Play Protect's block
-      dialog and what to tap. An original (or
-      otherwise signed) Hay Day must be uninstalled first, through the
-      system's own dialog, which deletes its local data; the app never
+      dialog and what to tap. The original Hay Day can stay installed. A
+      patched one signed with another key must be uninstalled first, through
+      the system's own dialog, which deletes its local data; the app never
       uninstalls anything silently.
 2. **Home**: one Play/Stop button for the server, its status, whether the
    installed game is the patched one, and an *Open Hay Day* button. With

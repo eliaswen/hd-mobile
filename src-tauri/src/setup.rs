@@ -4,8 +4,18 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Hay Day's package name.
-pub const GAME_PACKAGE: &str = "com.supercell.hayday";
+/// The patched game's own package and app name, so it installs next to the
+/// original. The plugin's manifest lists the package under `<queries>`.
+pub const GAME_PACKAGE: &str = "com.supercell.hayday.v1_43_150";
+pub const GAME_LABEL: &str = "Hay Day 1.43.150";
+
+/// Hay Day's original package name, which games patched before hd-patcher
+/// 0.3.0 kept.
+pub const ORIGINAL_PACKAGE: &str = "com.supercell.hayday";
+
+fn original_package() -> String {
+    ORIGINAL_PACKAGE.into()
+}
 
 /// SHA-256 of the certificate Supercell signs the Hay Day APK with.
 pub const ORIGINAL_CERTIFICATE: &str =
@@ -57,6 +67,9 @@ pub struct PatchRecord {
     /// The server public key the game was patched with, hex.
     pub server_key: String,
     pub abis: Vec<String>,
+    /// The patched game's package name. Older records have none.
+    #[serde(default = "original_package")]
+    pub package: String,
     pub at: u64,
 }
 
@@ -111,6 +124,11 @@ impl SetupRecords {
         } else {
             Step::Done
         }
+    }
+
+    /// The package the patched game is, or will be, installed as.
+    pub fn game_package(&self) -> &str {
+        self.patch.as_ref().map_or(GAME_PACKAGE, |p| &p.package)
     }
 
     pub fn picked(&mut self, apk: PickedApk) {
@@ -300,6 +318,7 @@ mod tests {
             certificate_sha256: "c".into(),
             server_key: "k".into(),
             abis: vec!["x86".into()],
+            package: GAME_PACKAGE.into(),
             at: 0,
         }
     }
@@ -418,6 +437,21 @@ mod tests {
         assert_eq!(r.install, None);
         assert_eq!(r.resources, Some(resources("1")));
         assert_eq!(r.next_step(Files::default()), Step::Pick);
+    }
+
+    #[test]
+    fn a_game_patched_before_the_rename_keeps_its_package() {
+        let old = r#"{"patcherVersion":"0.2.0","certificateSha256":"c","serverKey":"k","abis":["x86"],"at":0}"#;
+        let mut r = SetupRecords {
+            patch: Some(serde_json::from_str(old).unwrap()),
+            install: Some(install()),
+            ..Default::default()
+        };
+        assert_eq!(r.game_package(), ORIGINAL_PACKAGE);
+        r.redo(Step::Patch);
+        assert_eq!(r.game_package(), GAME_PACKAGE);
+        r.patched(patch("0.3.0"));
+        assert_eq!(r.game_package(), GAME_PACKAGE);
     }
 
     #[test]

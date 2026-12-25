@@ -251,6 +251,8 @@ pub mod mock {
     pub struct Mock {
         pub abis: Vec<String>,
         pub package: Mutex<Option<PackageInfo>>,
+        /// The only name `package` is installed under; `None` is any.
+        pub package_name: Option<&'static str>,
         pub can_install: Mutex<bool>,
         /// Statuses returned by successive `install_status` calls; the last repeats.
         pub install_statuses: Mutex<Vec<InstallStatus>>,
@@ -276,8 +278,9 @@ pub mod mock {
         fn device_info(&self) -> Result<DeviceInfo> {
             Ok(DeviceInfo::default())
         }
-        fn package_info(&self, _: &str) -> Result<PackageInfo> {
-            Ok(self.package.lock().unwrap().clone().unwrap_or(PackageInfo {
+        fn package_info(&self, name: &str) -> Result<PackageInfo> {
+            let package = self.package.lock().unwrap().clone();
+            Ok(package.filter(|_| self.package_name.is_none_or(|n| n == name)).unwrap_or(PackageInfo {
                 installed: false,
                 version_name: None,
                 version_code: None,

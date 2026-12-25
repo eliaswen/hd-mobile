@@ -7,9 +7,11 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
-    <!-- Package visibility (Android 11+): the game, and which browser opens
+    <!-- Package visibility (Android 11+): the patched game (GAME_PACKAGE in
+         src-tauri/src/setup.rs; older patches kept the original name), and which browser opens
          web links (to draw that browser's download screens). -->
     <queries>
+        <package android:name="com.supercell.hayday.v1_43_150" />
         <package android:name="com.supercell.hayday" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
