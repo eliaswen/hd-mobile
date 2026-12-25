@@ -67,7 +67,7 @@
 
   <nav>
     {#each tabs as t (t.id)}
-      <button class:active={tab === t.id} onclick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}>
+      <button class={{ active: tab === t.id }} onclick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}>
         <span class="tab-icon">
           <Icon name={t.id} />
           {#if t.id === "setup" && app.setup && app.setup.step !== "done"}
