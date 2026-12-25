@@ -219,8 +219,8 @@
 {/if}
 
 {#each steps as s, i (s)}
-  {@const st = stepState(s)}
-  <section class="card step" class:current={st === "current"} class:done={st === "done"}>
+  {const st = $derived(stepState(s))}
+  <section class={["card step", { current: st === "current", done: st === "done" }]}>
     <div class="head">
       <span class="num" aria-hidden="true">
         {#if running === s}<span class="spinner"></span>{:else}{st === "done" ? "✓" : i + 1}{/if}
@@ -259,8 +259,7 @@
           <span class="muted">Variant</span>
           {#each downloads as d (d.abi)}
             <button
-              class="chip"
-              class:selected={variant.abi === d.abi}
+              class={["chip", { selected: variant.abi === d.abi }]}
               role="radio"
               aria-checked={variant.abi === d.abi}
               onclick={() => (chosenAbi = d.abi)}
