@@ -84,8 +84,7 @@
 
 <section class="card center">
   <button
-    class="play"
-    class:on={running}
+    class={["play", { on: running }]}
     onclick={toggle}
     disabled={busy || transitioning || (!running && !ready)}
     aria-label={running ? "Stop the server" : "Start the server"}
@@ -94,7 +93,7 @@
     <span>{running ? "Stop" : "Play"}</span>
   </button>
   <p class="state">
-    <span class="badge" class:ok={running} class:error={server.state === "failed"}>{stateLabel()}</span>
+    <span class={["badge", { ok: running, error: server.state === "failed" }]}>{stateLabel()}</span>
   </p>
   {#if server.state === "running"}
     <dl class="facts">
@@ -132,7 +131,7 @@
 <section class="card">
   <h2>Game</h2>
   {#if app.game}
-    {@const g = gameText[app.game.status]}
+    {const g = $derived(gameText[app.game.status])}
     <p><span class="badge {g.tone}">{g.label}</span> {#if app.game.versionName}<span class="small muted"
           >version {app.game.versionName}</span
         >{/if}</p>
