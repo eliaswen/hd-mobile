@@ -232,6 +232,7 @@ pub fn patch(paths: &Paths, apk: &Path, abis: Vec<String>, progress: &mut Forwar
             allow_local_ranges: true,
             bootstrap_url: Some(BOOTSTRAP_URL.into()),
         }),
+        identity: None,
     };
     let output = paths.patched_apk();
     let report = hd_patcher::patch(apk, &output, &options, &signing, progress).context("patching the APK")?;

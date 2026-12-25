@@ -48,13 +48,12 @@ Download `hd-mobile-<version>.apk` from the
 (allow your browser or file manager to install unknown apps). It needs
 Android 7.0 (API 24) or newer, on arm64-v8a, armeabi-v7a or x86_64.
 
-**ARMv7 (32-bit ARM) devices are not usable yet.** You can pick the
-`armeabi-v7a` APK and generate the server's resources, but patching Hay Day
-for ARMv7 does not work, so setup cannot be completed.
+**ARMv7 (32-bit ARM) support is experimental.** Setup patches the
+`armeabi-v7a` APK, but the patched game may not start or connect.
 
 You also need the Hay Day 1.43.150 (build 1598) APK, as a single `.apk`, for
-your device's ABI: `arm64-v8a` for almost every phone, or `x86` for x86
-emulators that run 32-bit apps.
+your device's ABI: `arm64-v8a` for almost every phone, `armeabi-v7a` for
+32-bit ARM devices, or `x86` for x86 emulators that run 32-bit apps.
 
 **Back up after setup** (Settings → Backup). The patched game is signed with a
 key created by this install, and the server has a key of its own. If you
@@ -95,8 +94,8 @@ Everything runs in one Android process:
 
 ## Limits
 
-- Only Hay Day 1.43.150 (build 1598), single APKs. Patching: arm64-v8a and x86.
-  ARMv7 patching does not work yet.
+- Only Hay Day 1.43.150 (build 1598), single APKs. Patching: arm64-v8a, x86
+  and, experimentally, armeabi-v7a.
 - The server is [experimental](https://github.com/eliaswen/hd-server#readme);
   see its documentation for what gameplay works.
 - The x86 build of the game sometimes crashes inside its own `libg.so`;

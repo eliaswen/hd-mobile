@@ -16,7 +16,7 @@ const LOG_LIMIT = 5000;
 
 class AppState {
   info = $state<AppInfo | null>(null);
-  /** A 32-bit ARM device: the game cannot be patched for it yet. */
+  /** A 32-bit ARM device: patching the game for it is experimental. */
   armv7Only = $derived.by(() => {
     const abis = this.info?.deviceAbis ?? [];
     return abis.includes("armeabi-v7a") && !abis.includes("arm64-v8a") && !abis.includes("x86");

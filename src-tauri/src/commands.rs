@@ -17,7 +17,7 @@ use crate::backup;
 use crate::logging::LogLine;
 use crate::server::ServerStatus;
 use crate::settings::ServerSettings;
-use crate::setup::{ARMV7, ApkVerdict, Files, GameStatus, Outdated, PatchRecord, ResourcesRecord, SetupRecords, Step};
+use crate::setup::{ApkVerdict, Files, GameStatus, Outdated, PatchRecord, ResourcesRecord, SetupRecords, Step};
 use crate::steps::{self, DUMPER_VERSION, Forward, InstallOutcome, PATCHER_VERSION, SERVER_VERSION, Sink};
 
 type CmdResult<T> = std::result::Result<T, String>;
@@ -130,7 +130,7 @@ fn device_abis(state: &App) -> Result<Vec<String>> {
         state.platform.supported_abis()
     } else {
         // Desktop UI work: accept every ABI the patcher knows.
-        Ok(vec!["arm64-v8a".into(), "x86".into()])
+        Ok(vec!["arm64-v8a".into(), "x86".into(), "armeabi-v7a".into()])
     }
 }
 
@@ -254,9 +254,6 @@ pub async fn run_patch<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> 
     let Some(picked) = state.settings().setup.apk.filter(|_| apk.is_file()) else {
         return Err(fail("patch", anyhow!("Pick the APK first.")));
     };
-    if picked.abis.iter().any(|abi| abi == ARMV7) {
-        return Err(fail("patch", anyhow!("Patching ARMv7 does not work yet.")));
-    }
     let paths = state.paths.clone();
     let sink = progress_sink(&app);
     let record = blocking(move || steps::patch(&paths, &apk, picked.abis, &mut Forward::new("patch", sink)))

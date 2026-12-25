@@ -21,7 +21,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-hd-android = { path = "../plugins/tauri-plugin-hd-android" }
 
-hd-patcher = { git = "https://github.com/eliaswen/hd-patcher", tag = "0.2.0" }
+hd-patcher = { git = "https://github.com/eliaswen/hd-patcher", tag = "0.3.0" }
 hd-dumper = { git = "https://github.com/eliaswen/hd-dumper", tag = "0.3.0" }
 hd-server = { git = "https://github.com/eliaswen/hd-server", tag = "0.4.0" }
 

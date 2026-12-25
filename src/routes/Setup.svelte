@@ -178,7 +178,6 @@
       url: "https://www.apkmirror.com/apk/supercell/hay-day/hay-day-1_43_150-release/",
     },
   ];
-  const pickedArmv7 = $derived(setup?.records.apk?.abis.includes("armeabi-v7a") ?? false);
   const deviceAbis = $derived(app.info?.deviceAbis ?? []);
   // The download that fits this device, or none if it cannot tell.
   const suggested = $derived(downloads.find((d) => deviceAbis.includes(d.abi))?.abi ?? null);
@@ -210,8 +209,8 @@
 
 {#if app.armv7Only}
   <div class="notice warn">
-    <strong>This device is 32-bit ARM (ARMv7).</strong> You can pick the APK and generate the server's resources, but
-    patching Hay Day for ARMv7 does not work yet, so setup cannot be completed.
+    <strong>This device is 32-bit ARM (ARMv7).</strong> Patching Hay Day for ARMv7 is experimental: the
+    game may not start or connect.
   </div>
 {/if}
 
@@ -272,7 +271,7 @@
         </div>
         {#if variant.abi === "armeabi-v7a" && !app.armv7Only}
           <div class="notice warn small">
-            Patching ARMv7 does not work yet. This device can use another variant.
+            ARMv7 patching is experimental. This device can use another variant.
           </div>
         {/if}
         <p class="small muted then">Once it has downloaded, pick the file:</p>
@@ -292,10 +291,6 @@
           <div class="notice ok">Supported Hay Day build for {verdict.abis.join(", ")}.</div>
         {:else if verdict.kind === "notHayDay"}
           <div class="notice error">This is not a Hay Day APK: {verdict.reason}</div>
-        {:else if verdict.kind === "armv7"}
-          <div class="notice error">
-            This is the ARMv7 (32-bit ARM) APK. Patching it does not work yet. Pick the APK marked “this device” instead.
-          </div>
         {:else if verdict.kind === "unsupported"}
           <div class="notice error">
             This Hay Day version or build is not supported. Only 1.43.150 (build 1598) works.
@@ -325,9 +320,7 @@
         </p>
       {/if}
     {:else if s === "patch"}
-      {#if st === "current" && pickedArmv7}
-        <div class="notice warn small">Patching ARMv7 does not work yet. Setup stops here for now.</div>
-      {:else if st === "current"}
+      {#if st === "current"}
         <p class="small">
           Points the game at the server on this phone (127.0.0.1, port 9339) and signs it with this app's own key.
         </p>

@@ -2016,8 +2016,8 @@ dependencies = [
 
 [[package]]
 name = "hd-patcher"
-version = "0.2.0"
-source = "git+https://github.com/eliaswen/hd-patcher?tag=0.2.0#b6cba1fca07a060c65b8487694756876b74f22c0"
+version = "0.3.0"
+source = "git+https://github.com/eliaswen/hd-patcher?tag=0.3.0#8015928def977566a79383411143a0f69a1014cd"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2027,7 +2027,7 @@ dependencies = [
  "rsa",
  "sha1",
  "sha2 0.11.3",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
  "zip",
 ]
 
@@ -3463,9 +3463,9 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "p12-keystore"
-version = "0.4.1"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c2ed4fa0ec7ec58b657d4184680c57da9e203e97771d29a566028869a5193e0"
+checksum = "3e3deca284d37ac9cda576fccec53919f8d7932c58af3f81ae4632e922c9bff7"
 dependencies = [
  "cbc",
  "cms",
@@ -3761,6 +3761,7 @@ dependencies = [
  "der 0.8.3",
  "pbkdf2",
  "scrypt",
+ "sha1",
  "sha2 0.11.3",
  "spki 0.8.1",
 ]
@@ -7026,9 +7027,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.10.0"
+version = "9.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",

@@ -76,11 +76,7 @@
 
 <h1>Home</h1>
 
-{#if app.armv7Only}
-  <div class="notice warn">
-    Patching Hay Day for ARMv7 (32-bit ARM) does not work yet, so setup cannot be completed on this device.
-  </div>
-{:else if !ready}
+{#if !ready}
   <div class="notice warn">
     Setup is not finished. <button class="link" onclick={onsetup}>Continue setup</button>
   </div>
