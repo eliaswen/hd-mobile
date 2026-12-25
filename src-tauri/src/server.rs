@@ -303,6 +303,8 @@ async fn monitor(manager: Arc<ServerManager>, idle_limit: IdleLimit) {
 /// The server's options: the fixed loopback setup plus the user's settings.
 pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Options {
     let mut options = paths.server_options();
+    // JSON files, which backups copy; the server requires an explicit choice.
+    options.storage_backend = Some(hd_server::BackendKind::File);
     options.game_host = Some(GAME_HOST.into());
     options.asset_url = Some(ASSET_URL.into());
     options.http_listen = format!("127.0.0.1:{HTTP_PORT}");
@@ -373,6 +375,7 @@ mod tests {
             ..Default::default()
         };
         let options = server_options(&paths, &settings);
+        assert!(matches!(options.storage_backend, Some(hd_server::BackendKind::File)));
         assert_eq!(options.game_host.as_deref(), Some("127.0.0.1"));
         assert_eq!(options.asset_url.as_deref(), Some(ASSET_URL));
         assert_eq!(options.game_listen, "127.0.0.1:9339");
