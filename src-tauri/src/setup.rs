@@ -180,6 +180,18 @@ pub fn abi_name(abi: hd_patcher::Abi) -> &'static str {
     }
 }
 
+pub const ARMV7: &str = "armeabi-v7a";
+
+/// `lib/armeabi-v7a/libg.so` of build 1598. hd-patcher cannot patch it, so it
+/// does not check it either.
+const ARMV7_LIBG_SHA256: &str = "eef33e5b0fb6b515befba94fe5e630644e6bfeea85f80e84a5506f23877ac632";
+
+/// A 32-bit ARM device with no ABI the game can be patched for.
+pub fn is_armv7_only(device_abis: &[String]) -> bool {
+    let has = |abi: &str| device_abis.iter().any(|d| d == abi);
+    has(ARMV7) && !has(abi_name(hd_patcher::Abi::Arm64)) && !has(abi_name(hd_patcher::Abi::X86))
+}
+
 /// What the picked APK is, from `hd_patcher::inspect`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -188,6 +200,9 @@ pub enum ApkVerdict {
     NotHayDay { reason: String },
     /// Hay Day, but not version 1.43.150 (build 1598).
     Unsupported { libraries: Vec<String> },
+    /// The 32-bit ARM game, which cannot be patched yet, on a device that
+    /// could use a patchable one instead.
+    Armv7,
     /// Supported, but for none of this device's ABIs.
     NoDeviceAbi {
         apk_abis: Vec<String>,
@@ -207,6 +222,20 @@ pub fn classify_apk(
     if inspection.libraries.is_empty() {
         return ApkVerdict::NotHayDay {
             reason: "the APK contains no lib/<abi>/libg.so".into(),
+        };
+    }
+    let armv7 = inspection
+        .libraries
+        .iter()
+        .all(|l| l.entry == "lib/armeabi-v7a/libg.so");
+    // An ARMv7-only device may pick it to generate the resources; patching is
+    // refused later.
+    if armv7 && !is_armv7_only(device_abis) {
+        return ApkVerdict::Armv7;
+    }
+    if armv7 && inspection.libraries.iter().all(|l| l.sha256 == ARMV7_LIBG_SHA256) {
+        return ApkVerdict::Supported {
+            abis: vec![ARMV7.into()],
         };
     }
     if !inspection.is_patchable() {
@@ -496,6 +525,27 @@ mod tests {
             ),
             ApkVerdict::Unsupported { .. }
         ));
+        let armv7 = |sha256: &str| {
+            inspection(vec![Library {
+                sha256: sha256.into(),
+                ..lib("lib/armeabi-v7a/libg.so", None, false)
+            }])
+        };
+        assert_eq!(
+            classify_apk(armv7(ARMV7_LIBG_SHA256), &abis(&["armeabi-v7a", "armeabi"])),
+            ApkVerdict::Supported {
+                abis: abis(&["armeabi-v7a"])
+            }
+        );
+        assert!(matches!(
+            classify_apk(armv7("other"), &abis(&["armeabi-v7a"])),
+            ApkVerdict::Unsupported { .. }
+        ));
+        // A 64-bit ARM device should pick the ARM64 APK instead.
+        assert_eq!(
+            classify_apk(armv7(ARMV7_LIBG_SHA256), &abis(&["arm64-v8a", "armeabi-v7a"])),
+            ApkVerdict::Armv7
+        );
         assert!(matches!(
             classify_apk(
                 inspection(vec![

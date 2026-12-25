@@ -44,6 +44,7 @@ export interface SetupView {
 export type ApkVerdict =
   | { kind: "notHayDay"; reason: string }
   | { kind: "unsupported"; libraries: string[] }
+  | { kind: "armv7" }
   | { kind: "noDeviceAbi"; apkAbis: string[]; deviceAbis: string[] }
   | { kind: "supported"; abis: string[] };
 

@@ -169,7 +169,16 @@
       note: "x86 emulators",
       url: "https://www.apkmirror.com/apk/supercell/hay-day/hay-day-1_43_150-release/hay-day-1_43_150-3-android-apk-download/",
     },
+    // Last, so that it is only suggested where nothing else runs. No page of
+    // its own here: the release page lists the variants.
+    {
+      abi: "armeabi-v7a",
+      label: "ARMv7",
+      note: "32-bit ARM",
+      url: "https://www.apkmirror.com/apk/supercell/hay-day/hay-day-1_43_150-release/",
+    },
   ];
+  const pickedArmv7 = $derived(setup?.records.apk?.abis.includes("armeabi-v7a") ?? false);
   const deviceAbis = $derived(app.info?.deviceAbis ?? []);
   // The download that fits this device, or none if it cannot tell.
   const suggested = $derived(downloads.find((d) => deviceAbis.includes(d.abi))?.abi ?? null);
@@ -199,6 +208,13 @@
   </div>
 {/if}
 
+{#if app.armv7Only}
+  <div class="notice warn">
+    <strong>This device is 32-bit ARM (ARMv7).</strong> You can pick the APK and generate the server's resources, but
+    patching Hay Day for ARMv7 does not work yet, so setup cannot be completed.
+  </div>
+{/if}
+
 {#if error}
   <div class="notice error">{error}</div>
 {/if}
@@ -220,6 +236,7 @@
           (.apks, .xapk) do not work.
         </p>
         <p class="small">
+          {#if variant.abi === "armeabi-v7a"}On the page, open the <strong>arm-v7a</strong> variant.{/if}
           On the page, scroll down to <strong>Download APK</strong>.
           {#if browser.flow !== "brave"}If an ad covers the page, tap <strong>Close</strong> in its corner.{/if}
           {#if browser.flow === "samsung"}
@@ -253,6 +270,11 @@
             </button>
           {/each}
         </div>
+        {#if variant.abi === "armeabi-v7a" && !app.armv7Only}
+          <div class="notice warn small">
+            Patching ARMv7 does not work yet. This device can use another variant.
+          </div>
+        {/if}
         <p class="small muted then">Once it has downloaded, pick the file:</p>
         <button class="primary" onclick={pick} disabled={running !== null}>
           {running === "pick" ? "Working…" : "Choose APK"}
@@ -270,6 +292,10 @@
           <div class="notice ok">Supported Hay Day build for {verdict.abis.join(", ")}.</div>
         {:else if verdict.kind === "notHayDay"}
           <div class="notice error">This is not a Hay Day APK: {verdict.reason}</div>
+        {:else if verdict.kind === "armv7"}
+          <div class="notice error">
+            This is the ARMv7 (32-bit ARM) APK. Patching it does not work yet. Pick the APK marked “this device” instead.
+          </div>
         {:else if verdict.kind === "unsupported"}
           <div class="notice error">
             This Hay Day version or build is not supported. Only 1.43.150 (build 1598) works.
@@ -299,7 +325,9 @@
         </p>
       {/if}
     {:else if s === "patch"}
-      {#if st === "current"}
+      {#if st === "current" && pickedArmv7}
+        <div class="notice warn small">Patching ARMv7 does not work yet. Setup stops here for now.</div>
+      {:else if st === "current"}
         <p class="small">
           Points the game at the server on this phone (127.0.0.1, port 9339) and signs it with this app's own key.
         </p>

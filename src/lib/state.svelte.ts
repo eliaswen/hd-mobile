@@ -16,6 +16,11 @@ const LOG_LIMIT = 5000;
 
 class AppState {
   info = $state<AppInfo | null>(null);
+  /** A 32-bit ARM device: the game cannot be patched for it yet. */
+  armv7Only = $derived.by(() => {
+    const abis = this.info?.deviceAbis ?? [];
+    return abis.includes("armeabi-v7a") && !abis.includes("arm64-v8a") && !abis.includes("x86");
+  });
   setup = $state<SetupView | null>(null);
   game = $state<GameView | null>(null);
   gameError = $state<string | null>(null);
