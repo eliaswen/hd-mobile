@@ -16,9 +16,9 @@
 </script>
 
 <!-- `height` fixes the screen's size when an animation would resize it. -->
-<div class="phone {skin}" class:scrim style:min-height={height} aria-hidden="true">
+<div class={[`phone ${skin}`, { scrim }]} style:min-height={height} aria-hidden="true">
   <div class="status"><span>12:30</span><span class="icons">▾ ▴ ▮</span></div>
-  <div class="content" class:dim>
+  <div class={["content", { dim }]}>
     {@render children()}
   </div>
 </div>
