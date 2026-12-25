@@ -54,13 +54,13 @@
 {/snippet}
 
 <Phone {skin} dim={t.at === "fade"}>
-  <div class="toolbar" class:themed>
+  <div class={["toolbar", { themed }]}>
     <span class="home">⌂</span>
     <span class="url">apkmirror.com/apk/supercell/hay-day…</span>
     <span class="tabs">1</span>
   </div>
   <div class="viewport" bind:this={viewport} bind:clientWidth={width}>
-    <div class="page" class:scrolled style:transform="translateY({scrolled ? -offset : 0}px)">
+    <div class={["page", { scrolled }]} style:transform="translateY({scrolled ? -offset : 0}px)">
       <div class="site"><span class="menu">☰</span> APKMirror</div>
       <div class="title">
         <div class="game"></div>
@@ -79,7 +79,7 @@
       </div>
       <div class="ad-slot tall">Advertisement</div>
       <div class="verified"><span class="check">✓</span> Verified safe to install</div>
-      <div class="dl m-target" class:on={t.at === "scroll" || t.at === "download"} bind:this={button}>
+      <div class={["dl m-target", { on: t.at === "scroll" || t.at === "download" }]} bind:this={button}>
         <span class="arrow">⤓</span>
         <span><strong>DOWNLOAD APK</strong><small>110.50 MB</small></span>
         {#if t.at === "download"}<Tap />{/if}
