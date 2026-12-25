@@ -86,7 +86,10 @@ export type ServerStatus = {
 
 export type LogLevel = "error" | "warn" | "info" | "debug" | "trace";
 
+export type Storage = "file" | "sqlite";
+
 export interface ServerSettings {
+  storage: Storage;
   idleStopMinutes: number | null;
   captures: boolean;
   logLevel: LogLevel;

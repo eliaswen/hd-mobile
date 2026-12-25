@@ -37,7 +37,8 @@ impl Paths {
         self.server_options().key_file
     }
 
-    /// The directory holding the account index and one directory per account.
+    /// The directory holding the saves: the account index with one directory
+    /// per account, and the SQLite database.
     pub fn accounts_dir(&self) -> PathBuf {
         let accounts_file = self.server_options().accounts_file;
         accounts_file

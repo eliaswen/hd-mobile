@@ -64,9 +64,21 @@ impl LogLevel {
     }
 }
 
+/// Where the server keeps its saves. Each kind has its own files, and nothing
+/// moves saves between them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Storage {
+    /// JSON files.
+    #[default]
+    File,
+    Sqlite,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ServerSettings {
+    pub storage: Storage,
     /// Stop the server after this many minutes without a game connection.
     /// `None` is off, the default.
     pub idle_stop_minutes: Option<u32>,
@@ -87,6 +99,7 @@ pub struct ServerSettings {
 impl Default for ServerSettings {
     fn default() -> Self {
         Self {
+            storage: Storage::File,
             idle_stop_minutes: None,
             captures: false,
             log_level: LogLevel::Info,
@@ -221,6 +234,7 @@ mod tests {
         assert!(parsed.server.captures);
         assert_eq!(parsed.server.log_level, LogLevel::Info);
         assert_eq!(parsed.server.idle_stop_minutes, None);
+        assert_eq!(parsed.server.storage, Storage::File);
         assert_eq!(parsed.setup, SetupRecords::default());
     }
 

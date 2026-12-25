@@ -493,6 +493,11 @@ pub async fn backup_export<R: Runtime>(
     passphrase: Option<String>,
 ) -> CmdResult<Option<backup::Contents>> {
     let _busy = state.begin("Backup").map_err(|e| fail("backup", e))?;
+    // A copy of saves in use could be torn, and reading an open SQLite
+    // database from this process would drop the server's file lock.
+    if state.server.is_running().await {
+        return Err(fail("backup", anyhow!("Stop the server before exporting a backup.")));
+    }
     let paths = state.paths.clone();
     let settings = state.settings();
     let encrypted = passphrase.is_some();

@@ -38,9 +38,9 @@ it.
    installed game is the patched one, and an *Open Hay Day* button. With
    *Open Hay Day on Play* (Settings) the game opens as soon as the server is up.
 3. **Log**: the app's and the server's log, with a level filter and export.
-4. **Settings**: idle auto-stop, captures, log level, starting cash and
-   diamonds for new accounts, development friends; tool versions and
-   re-running outdated steps; backup and restore; legal notice and licences.
+4. **Settings**: idle auto-stop, captures, log level, farm storage (JSON files
+   or SQLite), starting cash and diamonds for new accounts, development friends;
+   tool versions and re-running outdated steps; backup and restore; legal notice and licences.
 
 ## Install
 
@@ -62,8 +62,8 @@ reinstall hd-mobile or clear its data without a backup, both keys are new:
 the game must be uninstalled (losing its local data), patched and installed
 again, and the server's accounts are gone. A backup holds both keys, the
 keystore password, the accounts and the settings, optionally encrypted with a
-passphrase. To restore on a fresh install, import the backup before running
-setup.
+passphrase. It covers both storage kinds and needs the server stopped. To
+restore on a fresh install, import the backup before running setup.
 
 ## How it works
 
@@ -95,6 +95,9 @@ Everything runs in one Android process:
 
 ## Limits
 
+- Farms are not moved between the two storage kinds. SQLite performs better on
+  cheaper phones with slow storage, but switching starts with a new farm; the
+  old one is kept and returns when you switch back.
 - Only Hay Day 1.43.150 (build 1598), single APKs. Patching: arm64-v8a, x86
   and, experimentally, armeabi-v7a.
 - The server is [experimental](https://github.com/eliaswen/hd-server#readme);

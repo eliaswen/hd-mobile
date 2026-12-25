@@ -11,7 +11,7 @@ use crate::idle::{IdleState, IdleTimer};
 use crate::logging::now_millis;
 use crate::paths::Paths;
 use crate::platform::Platform;
-use crate::settings::ServerSettings;
+use crate::settings::{ServerSettings, Storage};
 use crate::setup::{ASSET_URL, GAME_HOST, GAME_PORT, HTTP_PORT};
 
 /// How often the monitor refreshes the activity and checks the idle timer.
@@ -303,8 +303,11 @@ async fn monitor(manager: Arc<ServerManager>, idle_limit: IdleLimit) {
 /// The server's options: the fixed loopback setup plus the user's settings.
 pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Options {
     let mut options = paths.server_options();
-    // JSON files, which backups copy; the server requires an explicit choice.
-    options.storage_backend = Some(hd_server::BackendKind::File);
+    // Both keep their files in `Paths::accounts_dir`, which backups copy.
+    options.storage_backend = Some(match settings.storage {
+        Storage::File => hd_server::BackendKind::File,
+        Storage::Sqlite => hd_server::BackendKind::Sqlite,
+    });
     options.game_host = Some(GAME_HOST.into());
     options.asset_url = Some(ASSET_URL.into());
     options.http_listen = format!("127.0.0.1:{HTTP_PORT}");
@@ -375,7 +378,10 @@ mod tests {
             ..Default::default()
         };
         let options = server_options(&paths, &settings);
-        assert!(matches!(options.storage_backend, Some(hd_server::BackendKind::File)));
+        assert_eq!(options.storage_backend, Some(hd_server::BackendKind::File));
+        assert_eq!(options.sqlite_file.parent(), Some(paths.accounts_dir().as_path()));
+        let sqlite = ServerSettings { storage: Storage::Sqlite, ..Default::default() };
+        assert_eq!(server_options(&paths, &sqlite).storage_backend, Some(hd_server::BackendKind::Sqlite));
         assert_eq!(options.game_host.as_deref(), Some("127.0.0.1"));
         assert_eq!(options.asset_url.as_deref(), Some(ASSET_URL));
         assert_eq!(options.game_listen, "127.0.0.1:9339");

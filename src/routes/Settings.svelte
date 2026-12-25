@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, errorText, type BackupContents, type LogLevel, type ServerSettings, type Step } from "../lib/api";
+  import { api, errorText, type BackupContents, type LogLevel, type ServerSettings, type Step, type Storage } from "../lib/api";
   import { app } from "../lib/state.svelte";
 
   let { onsetup }: { onsetup: () => void } = $props();
 
   let form = $state<ServerSettings | null>(null);
+  let savedStorage = $state<Storage>("file");
   let idleOn = $state(false);
   let idleMinutes = $state(30);
   let saved = $state<{ text: string; tone: string } | null>(null);
@@ -20,6 +21,7 @@
 
   function load(s: ServerSettings) {
     form = s;
+    savedStorage = s.storage;
     idleOn = s.idleStopMinutes !== null;
     idleMinutes = s.idleStopMinutes ?? 30;
   }
@@ -172,6 +174,20 @@
       </select>
     </label>
     <label class="field">
+      Farm storage
+      <select bind:value={form.storage}>
+        <option value="file">Files (JSON)</option>
+        <option value="sqlite">SQLite database</option>
+      </select>
+    </label>
+    <p class="small muted">SQLite performs better on cheaper phones with slow storage.</p>
+    {#if form.storage !== savedStorage}
+      <div class="notice warn small">
+        <strong>Your farms are not moved.</strong> There is no migration between files and SQLite: the first time you
+        switch, the game starts with a new farm. Your current farm stays on this phone and returns if you switch back.
+      </div>
+    {/if}
+    <label class="field">
       Starting cash for new accounts
       <input type="number" min="0" placeholder="Server default" bind:value={form.cash} />
     </label>
@@ -261,8 +277,11 @@
       sign apps as this install and read your accounts. Store it somewhere private.
     </div>
   {/if}
+  {#if app.server.state === "running"}
+    <p class="small">Stop the server to export a backup.</p>
+  {/if}
   <div class="row">
-    <button class="primary" onclick={exportBackup} disabled={backupBusy}>Export backup</button>
+    <button class="primary" onclick={exportBackup} disabled={backupBusy || app.server.state === "running"}>Export backup</button>
     <button onclick={pickBackup} disabled={backupBusy || importEncrypted !== null}>Import backup</button>
   </div>
 
