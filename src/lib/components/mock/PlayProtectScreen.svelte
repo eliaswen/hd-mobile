@@ -35,16 +35,16 @@
       <div class="body">
         This app was built for an older version of Android and doesn't include the latest privacy protections
       </div>
-      <div class="details m-target" class:on={t.at === "idle" || t.at === "details"}>
+      <div class={["details m-target", { on: t.at === "idle" || t.at === "details" }]}>
         <span>More details</span>
-        <svg viewBox="0 0 24 24" width="18" height="18" class:up={expanded}
+        <svg viewBox="0 0 24 24" width="18" height="18" class={{ up: expanded }}
           ><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg
         >
         {#if t.at === "details"}<Tap />{/if}
       </div>
       {#if expanded}
         <div class="extra" transition:slide={{ duration: ms(350) }}>
-          <div class="install m-target" class:on={t.reached("expanded")}>
+          <div class={["install m-target", { on: t.reached("expanded") }]}>
             Install anyway
             {#if t.at === "install"}<Tap />{/if}
           </div>
