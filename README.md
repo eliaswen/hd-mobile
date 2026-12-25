@@ -16,7 +16,7 @@ it.
 1. **Setup wizard.** Each step is remembered across restarts and can be
    redone later.
    1. *Pick the APK* with the system file picker (the step links to the
-      APKMirror downloads for arm64 and x86). The app checks that it is
+      APKMirror downloads for your device). The app checks that it is
       Hay Day 1.43.150 (build 1598) with a game library for one of this
       device's ABIs. Split APKs (`.apks`, `.xapk`) are not supported.
    2. *Generate resources*: [hd-dumper](https://github.com/eliaswen/hd-dumper)
@@ -46,7 +46,11 @@ it.
 Download `hd-mobile-<version>.apk` from the
 [releases](https://github.com/eliaswen/hd-mobile/releases) and install it
 (allow your browser or file manager to install unknown apps). It needs
-Android 7.0 (API 24) or newer, on arm64-v8a or x86_64.
+Android 7.0 (API 24) or newer, on arm64-v8a, armeabi-v7a or x86_64.
+
+**ARMv7 (32-bit ARM) devices are not usable yet.** You can pick the
+`armeabi-v7a` APK and generate the server's resources, but patching Hay Day
+for ARMv7 does not work, so setup cannot be completed.
 
 You also need the Hay Day 1.43.150 (build 1598) APK, as a single `.apk`, for
 your device's ABI: `arm64-v8a` for almost every phone, or `x86` for x86
@@ -91,7 +95,8 @@ Everything runs in one Android process:
 
 ## Limits
 
-- Only Hay Day 1.43.150 (build 1598), single APKs, arm64-v8a and x86.
+- Only Hay Day 1.43.150 (build 1598), single APKs. Patching: arm64-v8a and x86.
+  ARMv7 patching does not work yet.
 - The server is [experimental](https://github.com/eliaswen/hd-server#readme);
   see its documentation for what gameplay works.
 - The x86 build of the game sometimes crashes inside its own `libg.so`;
@@ -106,14 +111,14 @@ Everything runs in one Android process:
 
 ## Build
 
-Requirements: Rust (stable, with the `aarch64-linux-android` and
-`x86_64-linux-android` targets), Node 22, a JDK (17 or newer), the Android
+Requirements: Rust (stable, with the `aarch64-linux-android`,
+`armv7-linux-androideabi` and `x86_64-linux-android` targets), Node 22, a JDK (17 or newer), the Android
 SDK and an NDK (r28 or newer, for 16 KiB page alignment).
 
 ```sh
 npm ci
 export ANDROID_HOME=~/Android/Sdk NDK_HOME=~/Android/Sdk/ndk/<version>
-npm run tauri -- android build --apk --target aarch64 --target x86_64
+npm run tauri -- android build --apk --target aarch64 --target armv7 --target x86_64
 ```
 
 The universal APK is written to
