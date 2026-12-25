@@ -25,7 +25,7 @@
       </div>
     {/each}
     {#if entry}
-      {@const pct = entry.total > 0 ? Math.min(100, (entry.done / entry.total) * 100) : 0}
+      {const pct = $derived(entry.total > 0 ? Math.min(100, (entry.done / entry.total) * 100) : 0)}
       <div class="bar" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
         <span style:width="{pct}%"></span>
       </div>
