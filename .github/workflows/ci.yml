@@ -108,7 +108,7 @@ jobs:
             echo "version=${version}" >> "$GITHUB_OUTPUT"
           fi
 
-  # One universal APK with arm64-v8a and x86_64. It is signed only on release
+  # One universal APK with arm64-v8a, armeabi-v7a and x86_64. It is signed only on release
   # commits (and manual runs), from the ANDROID_KEYSTORE_* secrets; other
   # builds are unsigned and only check that the app builds.
   android:
@@ -132,7 +132,7 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-          rustup target add aarch64-linux-android x86_64-linux-android
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
@@ -174,7 +174,7 @@ jobs:
           # The hosted runners ship the SDK and an NDK.
           export ANDROID_HOME="$ANDROID_SDK_ROOT"
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          npm run tauri -- android build --apk --target aarch64 --target x86_64
+          npm run tauri -- android build --apk --target aarch64 --target armv7 --target x86_64
 
       - name: Collect the APK
         env:
