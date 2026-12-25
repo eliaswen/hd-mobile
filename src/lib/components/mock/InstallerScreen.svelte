@@ -35,7 +35,7 @@
       {#if installing}
         {@render progress()}
       {:else}
-        <div class="x-button m-target" class:on>Install{#if t.at === "tap"}<Tap />{/if}</div>
+        <div class={["x-button m-target", { on }]}>Install{#if t.at === "tap"}<Tap />{/if}</div>
       {/if}
     </div>
   </Phone>
@@ -53,7 +53,7 @@
     <div class="grow"></div>
     {#if !installing}
       <div class="l-actions">
-        <span>CANCEL</span><span class="m-target" class:on>INSTALL{#if t.at === "tap"}<Tap />{/if}</span>
+        <span>CANCEL</span><span class={["m-target", { on }]}>INSTALL{#if t.at === "tap"}<Tap />{/if}</span>
       </div>
     {/if}
   </Phone>
@@ -68,7 +68,7 @@
       {:else}
         <div class="s-body">Do you want to install this app?</div>
         <div class="s-actions">
-          <span>Cancel</span><span class="bar"></span><span class="m-target" class:on
+          <span>Cancel</span><span class="bar"></span><span class={["m-target", { on }]}
             >Install{#if t.at === "tap"}<Tap />{/if}</span
           >
         </div>
@@ -85,7 +85,7 @@
       {:else}
         <div class="p-body">Do you want to install this app?</div>
         <div class="p-actions">
-          <span>Cancel</span><span class="m-target" class:on>Install{#if t.at === "tap"}<Tap />{/if}</span>
+          <span>Cancel</span><span class={["m-target", { on }]}>Install{#if t.at === "tap"}<Tap />{/if}</span>
         </div>
       {/if}
     </div>
