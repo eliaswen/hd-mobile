@@ -156,7 +156,9 @@ pub fn read(data: &[u8], passphrase: Option<&str>) -> Result<Restore> {
         }
         let name = file.name()?.into_owned();
         // Only names this app writes, and none that escape the target.
-        if file.enclosed_name().is_none() || name.contains('\\') {
+        // `enclosed_name` allows a ".." that stays inside the zip, which could
+        // still leave the accounts folder.
+        if file.enclosed_name().is_none() || name.contains('\\') || name.split('/').any(|p| p == "..") {
             bail!("the backup has an unsafe entry name: {name}");
         }
         let known = matches!(name.as_str(), "manifest.json" | SETTINGS | KEYSTORE | PASSWORD | SERVER_KEY)
@@ -374,6 +376,42 @@ mod tests {
         read(&data, None).unwrap().apply(&paths).unwrap();
         assert!(!paths.accounts_dir().join("stray.json").exists());
         assert!(paths.accounts_dir().join("42/home.json").exists());
+    }
+
+    /// The archive with each entry renamed, plus empty `extra` entries.
+    fn rezip(data: &[u8], prefix: &str, extra: &[&str]) -> Vec<u8> {
+        let mut old = zip::ZipArchive::new(Cursor::new(data)).unwrap();
+        let mut new = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        if !prefix.is_empty() {
+            new.add_directory(prefix, options).unwrap();
+        }
+        for index in 0..old.len() {
+            let mut file = old.by_index(index).unwrap();
+            let name = format!("{prefix}{}", file.name().unwrap());
+            let mut bytes = Vec::new();
+            file.read_to_end(&mut bytes).unwrap();
+            new.start_file(name, options).unwrap();
+            new.write_all(&bytes).unwrap();
+        }
+        for name in extra {
+            new.start_file(*name, options).unwrap();
+        }
+        new.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn rejects_unknown_and_escaping_entries() {
+        let (_dir, paths) = setup();
+        let settings = populate(&paths);
+        let (data, _) = export(&paths, &settings, None).unwrap();
+        for (prefix, extra, expected) in [
+            ("", "other.txt", "unexpected entry"),
+            ("", "server/accounts/../../x", "unsafe entry"),
+        ] {
+            let error = read(&rezip(&data, prefix, &[extra]), None).err().unwrap();
+            assert!(error.to_string().contains(expected), "{extra}: {error}");
+        }
     }
 
     #[test]
