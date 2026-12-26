@@ -39,7 +39,7 @@ it.
    installed game is the patched one, and an *Open Hay Day* button. With
    *Open Hay Day on Play* (Settings) the game opens as soon as the server is up.
 3. **Log**: the app's and the server's log, with a level filter and export.
-4. **Settings**: idle auto-stop, captures, log level, farm storage (JSON files
+4. **Settings**: language, idle auto-stop, captures, log level, farm storage (JSON files
    or SQLite), starting cash and diamonds for new accounts, kick on
    desync (on by default), development friends; the game file editor;
    updates of the app itself (below), tool versions and re-running outdated
@@ -75,6 +75,22 @@ again, and the server's accounts are gone. A backup holds both keys, the
 keystore password, the accounts and the settings, optionally encrypted with a
 passphrase. It covers both storage kinds and needs the server stopped. To
 restore on a fresh install, import the backup before running setup.
+
+## Languages
+
+The app has the languages Hay Day has: English, Arabic, Chinese (simplified and
+traditional), Danish, Dutch, Finnish, French, German, Indonesian, Italian,
+Japanese, Korean, Malay, Norwegian, Portuguese (Brazil), Russian, Spanish,
+Swedish, Thai, Turkish and Vietnamese. It follows the phone's language; Settings
+→ Language picks another one. The log, technical error details and the output of
+hd-patcher and hd-dumper stay in English.
+
+The translations were written by AI. Corrections are welcome: each language is
+one file in [`src/lib/i18n`](src/lib/i18n), with the same keys as
+[`en.ts`](src/lib/i18n/en.ts). `npm run check` finds missing keys, and
+`npm test` finds lost values and markup. A new language also needs an entry in
+[`index.svelte.ts`](src/lib/i18n/index.svelte.ts). Rust sends the UI message keys
+([`message.rs`](src-tauri/src/message.rs)), never translated text.
 
 ## How it works
 
@@ -158,6 +174,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets
 npm run check
 npm run lint
+npm test
 ```
 
 The Rust tests cover the setup state transitions, settings migration, the
