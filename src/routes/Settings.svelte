@@ -2,8 +2,9 @@
   import { onMount } from "svelte";
   import { api, errorText, type BackupContents, type LogLevel, type ServerSettings, type Step, type Storage } from "../lib/api";
   import { app } from "../lib/state.svelte";
+  import { editor } from "../lib/assets.svelte";
 
-  let { onsetup }: { onsetup: () => void } = $props();
+  let { onsetup, onassets }: { onsetup: () => void; onassets: () => void } = $props();
 
   let form = $state<ServerSettings | null>(null);
   let savedStorage = $state<Storage>("file");
@@ -224,6 +225,23 @@
   {/if}
   {#if saved}
     <div class="notice {saved.tone}">{saved.text}</div>
+  {/if}
+</section>
+
+<section class="card">
+  <h2>Game files</h2>
+  {#if app.setup?.files.clientAssets}
+    <p class="small">Edit the game's tables and texts. The server sends the changed files to the game.</p>
+    {#if editor.dirty}
+      <p class="small"><strong>{editor.name}</strong> has unsaved changes.</p>
+    {/if}
+    <button onclick={onassets}>Edit game files</button>
+  {:else}
+    <p class="small">
+      To edit the game's tables and texts, the server needs a copy of the game's files, made together with its
+      resources. You need the Hay Day APK for this.
+    </p>
+    <button onclick={() => redo("resources")}>Generate resources</button>
   {/if}
 </section>
 

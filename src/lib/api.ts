@@ -100,6 +100,13 @@ export interface ServerSettings {
   launchGame: boolean;
 }
 
+/** A game file the editor can open. */
+export interface AssetFile {
+  name: string;
+  size: number;
+  edited: boolean;
+}
+
 export interface LogLine {
   seq: number;
   time: number;
@@ -161,6 +168,10 @@ export const api = {
   serverStatus: () => invoke<ServerStatus>("server_status"),
   getSettings: () => invoke<ServerSettings>("get_settings"),
   updateSettings: (server: ServerSettings) => invoke<ServerSettings>("update_settings", { server }),
+  listAssets: () => invoke<AssetFile[]>("list_assets"),
+  readAsset: (name: string) => invoke<{ text: string; edited: boolean }>("read_asset", { name }),
+  saveAsset: (name: string, text: string) => invoke<boolean>("save_asset", { name, text }),
+  revertAsset: (name: string) => invoke<{ text: string; edited: boolean }>("revert_asset", { name }),
   logsSince: (from: number) => invoke<LogLine[]>("logs_since", { from }),
   exportLogs: () => invoke<boolean>("export_logs"),
   backupExport: (passphrase: string | null) =>

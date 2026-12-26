@@ -5,6 +5,7 @@
   import Setup from "./routes/Setup.svelte";
   import Logs from "./routes/Logs.svelte";
   import Settings from "./routes/Settings.svelte";
+  import Assets from "./routes/Assets.svelte";
   import Icon from "./lib/components/Icon.svelte";
   import icon from "../assets/icon.svg";
 
@@ -17,6 +18,8 @@
   ];
 
   let tab = $state<Tab>("home");
+  /** The game file editor, opened over the Settings tab. */
+  let assets = $state(false);
   let chosen = false;
 
   onMount(() => {
@@ -33,6 +36,7 @@
   function go(next: Tab) {
     chosen = true;
     tab = next;
+    assets = false;
   }
 </script>
 
@@ -60,8 +64,10 @@
       <Setup ondone={() => go("home")} onsettings={() => go("settings")} />
     {:else if tab === "logs"}
       <Logs />
+    {:else if assets}
+      <Assets onback={() => (assets = false)} />
     {:else}
-      <Settings onsetup={() => go("setup")} />
+      <Settings onsetup={() => go("setup")} onassets={() => (assets = true)} />
     {/if}
   </main>
 

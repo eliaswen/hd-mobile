@@ -13,6 +13,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 
 use crate::app::App;
+use crate::assets::{self, AssetFile, AssetText};
 use crate::backup;
 use crate::logging::LogLine;
 use crate::server::ServerStatus;
@@ -425,6 +426,49 @@ pub fn update_settings(state: State<'_, App>, server: ServerSettings) -> CmdResu
     state.log_control.set_level(level);
     tracing::info!(?server, "settings saved");
     Ok(server)
+}
+
+/// The game files the editor can open.
+#[tauri::command]
+pub async fn list_assets(state: State<'_, App>) -> CmdResult<Vec<AssetFile>> {
+    let paths = state.paths.clone();
+    blocking(move || assets::list(&paths))
+        .await
+        .map_err(|e| fail("list game files", e))
+}
+
+#[tauri::command]
+pub async fn read_asset(state: State<'_, App>, name: String) -> CmdResult<AssetText> {
+    let paths = state.paths.clone();
+    blocking(move || assets::read(&paths, &name))
+        .await
+        .map_err(|e| fail("open game file", e))
+}
+
+/// Save an edited game file. Returns whether it differs from the original.
+#[tauri::command]
+pub async fn save_asset(state: State<'_, App>, name: String, text: String) -> CmdResult<bool> {
+    let paths = state.paths.clone();
+    blocking(move || {
+        let edited = assets::save(&paths, &name, &text)?;
+        tracing::info!(%name, edited, "game file saved");
+        Ok(edited)
+    })
+    .await
+    .map_err(|e| fail("save game file", e))
+}
+
+/// Drop the edit of a game file. Returns the original.
+#[tauri::command]
+pub async fn revert_asset(state: State<'_, App>, name: String) -> CmdResult<AssetText> {
+    let paths = state.paths.clone();
+    blocking(move || {
+        assets::revert(&paths, &name)?;
+        tracing::info!(%name, "game file reverted");
+        assets::read(&paths, &name)
+    })
+    .await
+    .map_err(|e| fail("revert game file", e))
 }
 
 #[tauri::command]
