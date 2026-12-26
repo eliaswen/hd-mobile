@@ -328,6 +328,9 @@ pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Op
     options.asset_url = Some(ASSET_URL.into());
     options.http_listen = format!("127.0.0.1:{HTTP_PORT}");
     options.game_listen = format!("127.0.0.1:{GAME_PORT}");
+    // One player per phone: every login plays the same farm, also after the
+    // game was reinstalled and lost its saved ID and token.
+    options.hd_mobile = true;
     options.no_dump = !settings.captures;
     options.cash = settings.cash;
     options.diamonds = settings.diamonds;
@@ -402,6 +405,7 @@ mod tests {
         assert_eq!(options.asset_url.as_deref(), Some(ASSET_URL));
         assert_eq!(options.game_listen, "127.0.0.1:9339");
         assert_eq!(options.http_listen, "127.0.0.1:8080");
+        assert!(options.hd_mobile);
         assert!(options.no_dump);
         assert_eq!(options.cash, Some(500));
         assert!(options.dev_friends);
