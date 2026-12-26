@@ -117,6 +117,10 @@ Everything runs in one Android process:
   Settings → Game files (CSV and JSON) on top. The game downloads what changed
   when it connects. Edits live in `files/server/asset-edits/`; the originals in
   `files/server/client-assets/` stay unchanged, so a file can be restored.
+- **One farm.** The server runs in its hd-mobile mode: every login plays account
+  1, whatever ID and token the game presents. The farm survives reinstalling the
+  game or clearing its data. Only one game can play at a time; a second one
+  disconnects the first.
 - **Storage** is app-private: `files/server/` holds the server's resources,
   accounts and key; `files/signing.p12` the signing keystore, whose random
   password is in `files/signing.password`; `files/settings.json` the settings
