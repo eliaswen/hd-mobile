@@ -130,6 +130,19 @@ fn decrypt(data: &[u8], passphrase: &str) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// The folder (with its slash) around the backup's files, or "". Unpacking a
+/// backup and zipping it again, as file managers do, adds one.
+fn wrapper_folder(names: &[String]) -> &str {
+    if names.iter().any(|name| name == "manifest.json") {
+        return "";
+    }
+    names
+        .iter()
+        .filter_map(|name| name.strip_suffix("manifest.json"))
+        .find(|folder| folder.ends_with('/') && folder.matches('/').count() == 1)
+        .unwrap_or("")
+}
+
 /// A checked archive, ready to apply.
 pub struct Restore {
     pub settings: Settings,
@@ -148,19 +161,25 @@ pub fn read(data: &[u8], passphrase: Option<&str>) -> Result<Restore> {
         data
     };
     let mut zip = zip::ZipArchive::new(Cursor::new(data)).context(Message::NotABackup)?;
+    let mut names = Vec::new();
+    for index in 0..zip.len() {
+        names.push(zip.by_index_raw(index)?.name()?.into_owned());
+    }
+    let wrapper = wrapper_folder(&names);
     let mut entries = BTreeMap::new();
     for index in 0..zip.len() {
         let mut file = zip.by_index(index)?;
         if file.is_dir() {
             continue;
         }
-        let name = file.name()?.into_owned();
+        let full_name = file.name()?.into_owned();
         // Only names this app writes, and none that escape the target.
         // `enclosed_name` allows a ".." that stays inside the zip, which could
         // still leave the accounts folder.
-        if file.enclosed_name().is_none() || name.contains('\\') || name.split('/').any(|p| p == "..") {
-            bail!("the backup has an unsafe entry name: {name}");
+        if file.enclosed_name().is_none() || full_name.contains('\\') || full_name.split('/').any(|p| p == "..") {
+            bail!("the backup has an unsafe entry name: {full_name}");
         }
+        let name = full_name.strip_prefix(wrapper).unwrap_or(&full_name).to_string();
         let known = matches!(name.as_str(), "manifest.json" | SETTINGS | KEYSTORE | PASSWORD | SERVER_KEY)
             || name.starts_with(ACCOUNTS);
         if !known {
@@ -401,13 +420,30 @@ mod tests {
     }
 
     #[test]
+    fn accepts_a_backup_zipped_again_in_a_folder() {
+        let (_dir, paths) = setup();
+        let settings = populate(&paths);
+        let before = snapshot(&paths);
+        let (data, contents) = export(&paths, &settings, None).unwrap();
+        let data = rezip(&data, "hd-mobile-backup-2026-12-26/", &[]);
+
+        wipe(&paths);
+        let restore = read(&data, None).unwrap();
+        assert_eq!(restore.contents, contents);
+        restore.apply(&paths).unwrap();
+        assert_eq!(snapshot(&paths), before);
+    }
+
+    #[test]
     fn rejects_unknown_and_escaping_entries() {
         let (_dir, paths) = setup();
         let settings = populate(&paths);
         let (data, _) = export(&paths, &settings, None).unwrap();
         for (prefix, extra, expected) in [
             ("", "other.txt", "unexpected entry"),
+            ("folder/", "folder/other.txt", "unexpected entry"),
             ("", "server/accounts/../../x", "unsafe entry"),
+            ("folder/", "folder/server/accounts/../../../x", "unsafe entry"),
         ] {
             let error = read(&rezip(&data, prefix, &[extra]), None).err().unwrap();
             assert!(error.to_string().contains(expected), "{extra}: {error}");
