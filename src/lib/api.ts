@@ -1,6 +1,18 @@
 // Typed wrappers around the Rust commands. The types mirror the serde
 // output of src-tauri/src; keep them in step.
 import { invoke } from "@tauri-apps/api/core";
+import type { MessageKey } from "./i18n/en";
+import { t, type Params } from "./i18n/index.svelte";
+
+type RustKey<K> = K extends `message.${infer Name}` ? Name : never;
+/** A text to translate: a `message.` key and its values. */
+export type Message = { key: RustKey<MessageKey> } & Params;
+
+/** Why something failed; `detail` is technical and in English. */
+export interface Failure {
+  message: Message | null;
+  detail: string | null;
+}
 
 export type Step = "pick" | "resources" | "patch" | "install" | "done";
 
@@ -52,6 +64,7 @@ export type PickOutcome = { kind: "cancelled" } | { kind: "checked"; verdict: Ap
 
 export type ProgressEvent = { task: string } & (
   | { kind: "step"; index: number; total: number; title: string }
+  | { kind: "report"; message: Message }
   | { kind: "message"; text: string }
   | { kind: "entry"; done: number; total: number; name: string }
   | { kind: "done"; text: string; millis: number }
@@ -64,7 +77,7 @@ export type InstallOutcome =
   | { kind: "needsPermission" }
   | { kind: "installed"; record: InstallRecord }
   | { kind: "cancelled" }
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; error: Failure };
 
 export interface GameView {
   status: GameStatus;
@@ -77,11 +90,11 @@ export type ServerStatus = {
   lastActivity: number | null;
   idleStopIn: number | null;
 } & (
-  | { state: "stopped"; reason: string | null }
+  | { state: "stopped"; idleMinutes: number | null }
   | { state: "starting" }
   | { state: "running"; since: number; http: string; game: string }
   | { state: "stopping" }
-  | { state: "failed"; message: string }
+  | { state: "failed"; error: Failure }
 );
 
 export type LogLevel = "error" | "warn" | "info" | "debug" | "trace";
@@ -112,7 +125,7 @@ export type UpdateOutcome =
   | { kind: "needsPermission" }
   | { kind: "installed" }
   | { kind: "cancelled" }
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; error: Failure };
 
 /** A game file the editor can open. */
 export interface AssetFile {
@@ -155,8 +168,22 @@ export interface BackupContents {
 
 export type BackupPick = { kind: "cancelled" } | { kind: "picked"; encrypted: boolean };
 
-/** A failed command's message: the Rust side always rejects with a string. */
+export function messageText(message: Message): string {
+  return t(`message.${message.key}`, message);
+}
+
+export function failureText({ message, detail }: Failure): string {
+  if (!message) return detail ?? "";
+  return detail ? `${messageText(message)} (${detail})` : messageText(message);
+}
+
+function isFailure(error: unknown): error is Failure {
+  return typeof error === "object" && error !== null && "message" in error && "detail" in error;
+}
+
+/** A failed command's message: the app's own commands reject with a [`Failure`]. */
 export function errorText(error: unknown): string {
+  if (isFailure(error)) return failureText(error);
   if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
   return String(error);
@@ -176,7 +203,16 @@ export const api = {
   openInstallPermission: () => invoke<void>("open_install_permission"),
   openUrl: (url: string) => invoke<void>("open_url", { url }),
   gameStatus: () => invoke<GameView>("game_status"),
-  serverStart: () => invoke<void>("server_start"),
+  serverStart: () =>
+    invoke<void>("server_start", {
+      notification: {
+        channel: t("notification.channel"),
+        title: t("notification.title"),
+        starting: t("notification.starting"),
+        // Rust fills in the address.
+        listening: t("notification.listening"),
+      },
+    }),
   serverStop: () => invoke<void>("server_stop"),
   launchGame: () => invoke<void>("launch_game"),
   serverStatus: () => invoke<ServerStatus>("server_status"),

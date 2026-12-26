@@ -12,6 +12,7 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
+use crate::message::Message;
 use crate::paths::Paths;
 use crate::settings::{Settings, write_atomic};
 
@@ -120,7 +121,7 @@ fn decrypt(data: &[u8], passphrase: &str) -> Result<Vec<u8>> {
         .decrypt(std::iter::once(&identity as &dyn age::Identity))
         .map_err(|e| match e {
             age::DecryptError::DecryptionFailed | age::DecryptError::NoMatchingKeys => {
-                anyhow::anyhow!("Wrong passphrase.")
+                Message::WrongPassphrase.into()
             }
             other => anyhow::anyhow!("decrypting the backup: {other}"),
         })?;
@@ -140,13 +141,13 @@ pub struct Restore {
 pub fn read(data: &[u8], passphrase: Option<&str>) -> Result<Restore> {
     let plain;
     let data = if is_encrypted(data) {
-        let passphrase = passphrase.context("This backup is encrypted; enter its passphrase.")?;
+        let passphrase = passphrase.context(Message::BackupEncrypted)?;
         plain = decrypt(data, passphrase)?;
         &plain[..]
     } else {
         data
     };
-    let mut zip = zip::ZipArchive::new(Cursor::new(data)).context("This file is not an hd-mobile backup.")?;
+    let mut zip = zip::ZipArchive::new(Cursor::new(data)).context(Message::NotABackup)?;
     let mut entries = BTreeMap::new();
     for index in 0..zip.len() {
         let mut file = zip.by_index(index)?;
@@ -168,14 +169,11 @@ pub fn read(data: &[u8], passphrase: Option<&str>) -> Result<Restore> {
         entries.insert(name, bytes);
     }
     let manifest: Manifest = serde_json::from_slice(
-        entries.get("manifest.json").context("This file is not an hd-mobile backup (no manifest).")?,
+        entries.get("manifest.json").context(Message::NotABackup)?,
     )
     .context("the backup manifest is damaged")?;
     if manifest.format != FORMAT {
-        bail!(
-            "This backup uses format {}, but this version of the app reads format {FORMAT}.",
-            manifest.format
-        );
+        bail!(Message::BackupFormat { format: manifest.format, supported: FORMAT });
     }
     let settings_text = std::str::from_utf8(entries.get(SETTINGS).context("the backup has no settings")?)
         .context("the backup's settings are not text")?;

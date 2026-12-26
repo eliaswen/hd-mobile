@@ -4,11 +4,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, watch};
 
 use crate::idle::{IdleState, IdleTimer};
 use crate::logging::now_millis;
+use crate::message::{Failure, Message};
 use crate::paths::Paths;
 use crate::platform::Platform;
 use crate::settings::{ServerSettings, Storage};
@@ -17,14 +18,22 @@ use crate::setup::{ASSET_URL, GAME_HOST, GAME_PORT, HTTP_PORT};
 /// How often the monitor refreshes the activity and checks the idle timer.
 const MONITOR_PERIOD: Duration = Duration::from_secs(5);
 
-const NOTIFICATION_TITLE: &str = "hd-mobile server";
+/// The notification's text in the UI's language, which only the UI knows.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct NotificationText {
+    channel: String,
+    title: String,
+    starting: String,
+    listening: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "state", rename_all = "camelCase")]
+#[serde(tag = "state", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ServerState {
     Stopped {
-        /// Why it last stopped, when not by the user (e.g. idle auto-stop).
-        reason: Option<String>,
+        /// The minutes without a connection after which it stopped itself;
+        /// `None` when the user stopped it.
+        idle_minutes: Option<u64>,
     },
     Starting,
     Running {
@@ -34,7 +43,7 @@ pub enum ServerState {
     },
     Stopping,
     Failed {
-        message: String,
+        error: Failure,
     },
 }
 
@@ -101,7 +110,7 @@ struct Inner {
 
 impl ServerManager {
     pub fn new(platform: Arc<dyn Platform>) -> Arc<Self> {
-        let (status, _) = watch::channel(ServerStatus::new(ServerState::Stopped { reason: None }));
+        let (status, _) = watch::channel(ServerStatus::new(ServerState::Stopped { idle_minutes: None }));
         Arc::new(Self {
             inner: Mutex::new(Inner::default()),
             status,
@@ -125,32 +134,31 @@ impl ServerManager {
         self.status.send_replace(ServerStatus::new(state));
     }
 
-    /// Start the foreground service and the server. Returns the readable
+    /// Start the foreground service and the server. Returns the
     /// reason on failure, which is also the new status.
     pub async fn start(
         self: &Arc<Self>,
         paths: &Paths,
         settings: &ServerSettings,
         patched_key: Option<&str>,
+        notification: NotificationText,
         idle_limit: IdleLimit,
-    ) -> Result<()> {
+    ) -> std::result::Result<(), Failure> {
         let mut inner = self.inner.lock().await;
         if inner.server.is_some() {
             return Ok(());
         }
         self.set(ServerState::Starting);
-        match self.start_locked(&mut inner, paths, settings, patched_key, idle_limit).await {
+        match self.start_locked(&mut inner, paths, settings, patched_key, &notification, idle_limit).await {
             Ok(()) => Ok(()),
             Err(error) => {
                 tracing::error!(error = format!("{error:#}"), "server failed to start");
                 if self.platform.is_android() {
                     let _ = self.platform.stop_service();
                 }
-                let message = describe_start_error(&error);
-                self.set(ServerState::Failed {
-                    message: message.clone(),
-                });
-                Err(anyhow::anyhow!(message))
+                let failure = describe_start_error(&error);
+                self.set(ServerState::Failed { error: failure.clone() });
+                Err(failure)
             }
         }
     }
@@ -161,28 +169,27 @@ impl ServerManager {
         paths: &Paths,
         settings: &ServerSettings,
         patched_key: Option<&str>,
+        notification: &NotificationText,
         idle_limit: IdleLimit,
     ) -> Result<()> {
         if !paths.resources_dir().is_dir() {
-            bail!("The server's resources are missing. Run the \"Generate resources\" step first.");
+            bail!(Message::ResourcesMissing);
         }
         if let Some(expected) = patched_key {
             let key = hd_server::public_key(&paths.server_key())?;
             if hex(&key) != expected {
-                bail!(
-                    "The server key no longer matches the one the game was patched with. Patch and install the game again, or restore the backup that holds the original key."
-                );
+                bail!(Message::ServerKeyChanged);
             }
         }
-        check_port(GAME_PORT, "game")?;
-        check_port(HTTP_PORT, "HTTP bootstrap")?;
+        check_port(GAME_PORT)?;
+        check_port(HTTP_PORT)?;
 
         if self.platform.is_android() {
             if let Err(error) = self.platform.request_notification_permission() {
                 tracing::warn!(error = format!("{error:#}"), "notification permission");
             }
             self.platform
-                .start_service(NOTIFICATION_TITLE, "Starting…")?;
+                .start_service(&notification.channel, &notification.title, &notification.starting)?;
         }
 
         let mut options = server_options(paths, settings);
@@ -198,7 +205,11 @@ impl ServerManager {
         if self.platform.is_android()
             && let Err(error) = self
                 .platform
-                .start_service(NOTIFICATION_TITLE, &format!("Listening on {game}"))
+                .start_service(
+                    &notification.channel,
+                    &notification.title,
+                    &notification.listening.replace("{address}", &game),
+                )
         {
             tracing::warn!(error = format!("{error:#}"), "updating the notification");
         }
@@ -212,9 +223,9 @@ impl ServerManager {
         Ok(())
     }
 
-    /// Stop the server and the foreground service. `reason` is shown when
-    /// the stop was not the user's (idle auto-stop).
-    pub async fn stop(&self, reason: Option<String>) -> Result<()> {
+    /// Stop the server and the foreground service. `idle_minutes` is
+    /// set when the stop was not the user's but the idle auto-stop.
+    pub async fn stop(&self, idle_minutes: Option<u64>) -> Result<()> {
         let mut inner = self.inner.lock().await;
         if let Some(monitor) = inner.monitor.take() {
             monitor.abort();
@@ -231,14 +242,17 @@ impl ServerManager {
         }
         match result {
             Ok(()) => {
-                tracing::info!(reason = reason.as_deref().unwrap_or("user"), "server stopped");
-                self.set(ServerState::Stopped { reason });
+                tracing::info!(idle_minutes, "server stopped");
+                self.set(ServerState::Stopped { idle_minutes });
                 Ok(())
             }
             Err(error) => {
                 tracing::error!(error = format!("{error:#}"), "server stopped with an error");
                 self.set(ServerState::Failed {
-                    message: format!("The server stopped with an error: {error:#}"),
+                    error: Failure {
+                        message: Some(Message::ServerStoppedWithError),
+                        detail: Some(format!("{error:#}")),
+                    },
                 });
                 Err(error)
             }
@@ -290,11 +304,10 @@ async fn monitor(manager: Arc<ServerManager>, idle_limit: IdleLimit) {
         let limit = idle_limit();
         if manager.tick(&mut timer, limit).await {
             let minutes = limit.map(|l| l.as_secs() / 60).unwrap_or_default();
-            let reason = format!("Stopped after {minutes} min without a game connection.");
             // Stopping aborts this task, so it runs in its own.
             let manager = Arc::clone(&manager);
             tokio::spawn(async move {
-                if let Err(error) = manager.stop(Some(reason)).await {
+                if let Err(error) = manager.stop(Some(minutes)).await {
                     tracing::error!(error = format!("{error:#}"), "idle auto-stop failed");
                 }
             });
@@ -325,28 +338,27 @@ pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Op
 }
 
 /// Fail clearly when another app holds one of the fixed ports.
-fn check_port(port: u16, what: &str) -> Result<()> {
+fn check_port(port: u16) -> Result<()> {
     match std::net::TcpListener::bind(("127.0.0.1", port)) {
         Ok(_) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => bail!(
-            "Port {port} ({what}) is already in use, probably by another app running a server. The game only connects to port {GAME_PORT} with HTTP on {HTTP_PORT}, so stop that app and try again."
-        ),
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => bail!(Message::PortInUse { port }),
         Err(e) => Err(e).with_context(|| format!("checking port {port}")),
     }
 }
 
-fn describe_start_error(error: &anyhow::Error) -> String {
+fn describe_start_error(error: &anyhow::Error) -> Failure {
     let in_use = error.chain().any(|cause| {
         cause
             .downcast_ref::<std::io::Error>()
             .is_some_and(|e| e.kind() == std::io::ErrorKind::AddrInUse)
     });
     if in_use {
-        format!(
-            "Port {GAME_PORT} or {HTTP_PORT} is already in use by another app. Stop it and try again. ({error:#})"
-        )
+        Failure {
+            message: Some(Message::PortsInUse { game: GAME_PORT, http: HTTP_PORT }),
+            detail: Some(format!("{error:#}")),
+        }
     } else {
-        format!("{error:#}")
+        Failure::from(error)
     }
 }
 
@@ -408,10 +420,10 @@ mod tests {
         let mock = Arc::new(Mock::default());
         let manager = ServerManager::new(mock.clone());
         let error = manager
-            .start(&paths, &ServerSettings::default(), None, Arc::new(|| None))
+            .start(&paths, &ServerSettings::default(), None, NotificationText::default(), Arc::new(|| None))
             .await
             .unwrap_err();
-        assert!(error.to_string().contains("Generate resources"));
+        assert_eq!(error, Message::ResourcesMissing.into());
         assert!(matches!(manager.status().state, ServerState::Failed { .. }));
         // The service was never started, and stopping is a no-op.
         assert!(!mock.calls().iter().any(|c| c.starts_with("start_service")));
@@ -425,17 +437,17 @@ mod tests {
         std::fs::create_dir_all(paths.resources_dir()).unwrap();
         let manager = ServerManager::new(Arc::new(Mock::default()));
         let error = manager
-            .start(&paths, &ServerSettings::default(), Some("00"), Arc::new(|| None))
+            .start(&paths, &ServerSettings::default(), Some("00"), NotificationText::default(), Arc::new(|| None))
             .await
             .unwrap_err();
-        assert!(error.to_string().contains("server key no longer matches"));
+        assert_eq!(error, Message::ServerKeyChanged.into());
     }
 
     #[test]
     fn port_in_use_is_reported() {
         let held = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = held.local_addr().unwrap().port();
-        let error = check_port(port, "test").unwrap_err();
+        let error = check_port(port).unwrap_err();
         assert!(error.to_string().contains("already in use"));
     }
 }

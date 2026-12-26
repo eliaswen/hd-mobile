@@ -28,6 +28,7 @@ struct SessionArgs {
 
 #[derive(Serialize)]
 struct ServiceArgs<'a> {
+    channel: &'a str,
     title: &'a str,
     text: &'a str,
 }
@@ -123,9 +124,9 @@ impl<R: Runtime> HdAndroid<R> {
     }
 
     /// Start the foreground service, or update its notification.
-    pub fn start_service(&self, title: &str, text: &str) -> Result<()> {
+    pub fn start_service(&self, channel: &str, title: &str, text: &str) -> Result<()> {
         self.0
-            .run_mobile_plugin::<Ignored>("startService", ServiceArgs { title, text })
+            .run_mobile_plugin::<Ignored>("startService", ServiceArgs { channel, title, text })
             .map(|_| ())
     }
 

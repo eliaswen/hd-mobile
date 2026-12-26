@@ -1,7 +1,9 @@
 <script lang="ts">
   // Offers the newer hd-mobile found by the last check; nothing without one.
-  import { api, errorText } from "../api";
+  import { api, errorText, failureText } from "../api";
   import { app, formatBytes } from "../state.svelte";
+  import { t } from "../i18n/index.svelte";
+  import Rich from "./Rich.svelte";
   import ProgressView from "./ProgressView.svelte";
 
   let error = $state<string | null>(null);
@@ -23,28 +25,28 @@
 {#if app.update}
   {const update = $derived(app.update)}
   <div class="notice info">
-    <p><strong>hd-mobile {update.version} is available.</strong> You have {app.info?.versions.app}.</p>
+    <p><Rich key="update.available" params={{ version: update.version, current: app.info?.versions.app ?? "" }} /></p>
     {#if installable}
       <p class="small">
         {#if running}
-          Stop the server to install it here.
+          {t("update.stopServer")}
         {:else}
-          Android asks you to confirm and closes the app to update it. Open it again afterwards.
+          {t("update.explain")}
         {/if}
       </p>
     {/if}
     <ProgressView task="update" />
     {#if outcome?.kind === "needsPermission"}
       <div class="notice warn small">
-        Allow installs from hd-mobile first, then come back and try again.
+        {t("update.needsPermission")}
         <div>
-          <button class="link" onclick={() => attempt(api.openInstallPermission)}>Open the permission screen</button>
+          <button class="link" onclick={() => attempt(api.openInstallPermission)}>{t("common.openPermission")}</button>
         </div>
       </div>
     {:else if outcome?.kind === "cancelled"}
-      <p class="small">The update was cancelled.</p>
+      <p class="small">{t("update.cancelled")}</p>
     {:else if outcome?.kind === "failed"}
-      <div class="notice error small">{outcome.message}</div>
+      <div class="notice error small">{failureText(outcome.error)}</div>
     {/if}
     {#if error}
       <div class="notice error small">{error}</div>
@@ -52,13 +54,13 @@
     <div class="row">
       {#if installable}
         <button class="primary" onclick={() => app.installUpdate()} disabled={app.updating || running}>
-          {app.updating ? "Updating…" : `Download and install (${formatBytes(installable.size)})`}
+          {app.updating ? t("update.updating") : t("update.install", { size: formatBytes(installable.size) })}
         </button>
       {/if}
       {#if app.updating}
-        <button onclick={() => attempt(api.cancelInstall)}>Cancel</button>
+        <button onclick={() => attempt(api.cancelInstall)}>{t("common.cancel")}</button>
       {:else}
-        <button onclick={() => attempt(() => api.openUrl(update.url))}>View on GitHub</button>
+        <button onclick={() => attempt(() => api.openUrl(update.url))}>{t("update.github")}</button>
       {/if}
     </div>
   </div>

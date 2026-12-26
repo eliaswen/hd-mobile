@@ -5,6 +5,7 @@
   import appIcon from "../../../../assets/icon.svg";
   import { getVersion } from "@tauri-apps/api/app";
   import { fade } from "svelte/transition";
+  import { t } from "../../i18n/index.svelte";
   import type { Skin } from "../../skin";
   import Phone from "./Phone.svelte";
   import Tap from "./Tap.svelte";
@@ -17,11 +18,9 @@
     (v) => (version = v),
     () => {},
   );
-  const warning =
-    "Your phone and personal data are more vulnerable to attack by unknown apps. By installing apps from this source, you agree that you are responsible for any damage to your phone or loss of data that may result from their use.";
 
   type Scene = "idle" | "tap" | "warn" | "ok" | "on" | "back" | "fade";
-  const t = timeline<Scene>(() =>
+  const scene = timeline<Scene>(() =>
     skin === "legacy"
       ? [
           ["idle", 1000],
@@ -39,90 +38,90 @@
           ["fade", 450],
         ],
   );
-  const target = $derived(t.at === "idle" || t.at === "tap");
-  const on = $derived(t.reached("on"));
-  const tapping = $derived(t.at === "tap");
+  const target = $derived(scene.at === "idle" || scene.at === "tap");
+  const on = $derived(scene.reached("on"));
+  const tapping = $derived(scene.at === "tap");
 </script>
 
 {#snippet back(glyph: string)}
-  <span class={["back m-target", { on: t.at === "back" }]}>{glyph}{#if t.at === "back"}<Tap />{/if}</span>
+  <span class={["back m-target", { on: scene.at === "back" }]}>{glyph}{#if scene.at === "back"}<Tap />{/if}</span>
 {/snippet}
 
 {#if skin === "legacy"}
-  <Phone {skin} dim={t.at === "fade"}>
-    <div class="l-bar">Security</div>
-    <div class="l-row"><div>Screen lock</div><div class="sub">Pattern</div></div>
-    <div class="l-cat">Device administration</div>
+  <Phone {skin} dim={scene.at === "fade"}>
+    <div class="l-bar">{t("mock.security")}</div>
+    <div class="l-row"><div>{t("mock.screenLock")}</div><div class="sub">{t("mock.pattern")}</div></div>
+    <div class="l-cat">{t("mock.deviceAdmin")}</div>
     <div class={["l-row split m-target", { on: target }]}>
       <div>
-        <div>Unknown sources</div>
-        <div class="sub">Allow installation of apps from unknown sources</div>
+        <div>{t("mock.unknownSources")}</div>
+        <div class="sub">{t("mock.unknownSourcesHint")}</div>
       </div>
       <span class={["sw legacy-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
     </div>
-    <div class="l-row"><div>Encryption &amp; credentials</div></div>
-    {#if t.at === "warn" || t.at === "ok"}
+    <div class="l-row"><div>{t("mock.encryption")}</div></div>
+    {#if scene.at === "warn" || scene.at === "ok"}
       <div class="l-scrim" transition:fade={{ duration: ms(200) }}>
         <div class="l-dialog">
-          <div class="l-title">Unknown sources</div>
+          <div class="l-title">{t("mock.unknownSources")}</div>
           <div class="l-text">
-            Your phone and personal data are more vulnerable to attack by apps from unknown sources.
+            {t("mock.unknownSourcesWarning")}
           </div>
           <div class="l-actions">
-            <span>CANCEL</span><span class={["m-target", { on: true }]}>OK{#if t.at === "ok"}<Tap />{/if}</span>
+            <span>{t("mock.cancel")}</span><span class={["m-target", { on: true }]}>{t("mock.ok")}{#if scene.at === "ok"}<Tap />{/if}</span>
           </div>
         </div>
       </div>
     {/if}
   </Phone>
 {:else if skin === "samsung"}
-  <Phone {skin} dim={t.at === "fade"}>
-    <div class="s-head">Install unknown apps</div>
+  <Phone {skin} dim={scene.at === "fade"}>
+    <div class="s-head">{t("mock.unknownApps")}</div>
     <div class="s-nav">{@render back("‹")}</div>
     <div class="s-card">
       <div class="s-app"><img src={appIcon} alt="" /> <span>hd-mobile</span></div>
     </div>
     <div class={["s-card split m-target", { on: target }]}>
-      <span>Allow from this source</span>
+      <span>{t("mock.allowSource")}</span>
       <span class={["sw samsung-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
     </div>
-    <div class="s-note">{warning}</div>
+    <div class="s-note">{t("mock.unknownAppsWarning")}</div>
   </Phone>
 {:else if skin === "xiaomi"}
-  <Phone {skin} dim={t.at === "fade"}>
+  <Phone {skin} dim={scene.at === "fade"}>
     <div class="x-nav">{@render back("‹")}</div>
-    <div class="x-title">Install unknown apps</div>
+    <div class="x-title">{t("mock.unknownApps")}</div>
     <div class="x-app">
       <img src={appIcon} alt="" />
       <div><div class="strong">hd-mobile</div><div class="sub">{version}</div></div>
     </div>
     <div class={["x-row split m-target", { on: target }]}>
-      <span>Allow from this source</span>
+      <span>{t("mock.allowSource")}</span>
       <span class={["sw xiaomi-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
     </div>
-    <div class="x-note">{warning}</div>
+    <div class="x-note">{t("mock.unknownAppsWarning")}</div>
   </Phone>
 {:else if skin === "oppo"}
-  <Phone {skin} dim={t.at === "fade"}>
+  <Phone {skin} dim={scene.at === "fade"}>
     <div class="o-nav">{@render back("←")}</div>
-    <div class="o-title">Install unknown apps</div>
+    <div class="o-title">{t("mock.unknownApps")}</div>
     <div class="o-card">
       <div class="o-app">
         <img src={appIcon} alt="" />
         <div><div class="strong">hd-mobile</div><div class="sub">{version}</div></div>
       </div>
       <div class={["o-row split m-target", { on: target }]}>
-        <span>Allow from this source</span>
+        <span>{t("mock.allowSource")}</span>
         <span class={["sw oppo-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
       </div>
     </div>
-    <div class="o-note">{warning}</div>
+    <div class="o-note">{t("mock.unknownAppsWarning")}</div>
   </Phone>
 {:else}
-  <Phone {skin} dim={t.at === "fade"}>
+  <Phone {skin} dim={scene.at === "fade"}>
     <div class="p-top">
-      <span class={["p-back m-target", { on: t.at === "back" }]}>←{#if t.at === "back"}<Tap />{/if}</span>
-      <span>Install unknown apps</span>
+      <span class={["p-back m-target", { on: scene.at === "back" }]}>←{#if scene.at === "back"}<Tap />{/if}</span>
+      <span>{t("mock.unknownApps")}</span>
     </div>
     <div class="p-app">
       <img src={appIcon} alt="" />
@@ -130,10 +129,10 @@
       <div class="sub">{version}</div>
     </div>
     <div class={["p-card split m-target", { on: target }]}>
-      <span>Allow from this source</span>
+      <span>{t("mock.allowSource")}</span>
       <span class={["sw pixel-sw", { on }]}>{#if tapping}<Tap />{/if}</span>
     </div>
-    <div class="p-note"><div class="info">ⓘ</div>{warning}</div>
+    <div class="p-note"><div class="info">ⓘ</div>{t("mock.unknownAppsWarning")}</div>
   </Phone>
 {/if}
 
@@ -173,7 +172,7 @@
     position: absolute;
     border-radius: 50%;
     transition:
-      left 0.25s ease,
+      inset-inline-start 0.25s ease,
       top 0.25s ease,
       width 0.25s ease,
       height 0.25s ease,
@@ -185,6 +184,11 @@
     place-items: center;
     min-width: 30px;
     min-height: 30px;
+  }
+  /* ‹ is mirrored by the text direction, ← is not. */
+  :global([dir="rtl"]) .p-back,
+  :global([dir="rtl"]) .o-nav .back {
+    transform: scaleX(-1);
   }
   .pixel-sw {
     width: 42px;
@@ -198,7 +202,7 @@
     width: 18px;
     height: 18px;
     top: 2px;
-    left: 2px;
+    inset-inline-start: 2px;
     background: var(--m-sub);
     color: var(--m-bg);
     font-size: 0.6rem;
@@ -214,7 +218,7 @@
     width: 20px;
     height: 20px;
     top: 1px;
-    left: 17px;
+    inset-inline-start: 17px;
     background: var(--m-on-primary);
     color: var(--m-primary);
   }
@@ -228,7 +232,7 @@
     width: 22px;
     height: 22px;
     top: -1px;
-    left: -2px;
+    inset-inline-start: -2px;
     background: #fff;
     border: 1.5px solid #8e8e8e;
     box-sizing: border-box;
@@ -237,7 +241,7 @@
     background: var(--m-primary);
   }
   .samsung-sw.on::after {
-    left: 18px;
+    inset-inline-start: 18px;
     border-color: var(--m-primary);
   }
   .xiaomi-sw,
@@ -252,7 +256,7 @@
     width: 16px;
     height: 16px;
     top: 3px;
-    left: 3px;
+    inset-inline-start: 3px;
     background: #fff;
     box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
   }
@@ -262,7 +266,7 @@
   }
   .xiaomi-sw.on::after,
   .oppo-sw.on::after {
-    left: 21px;
+    inset-inline-start: 21px;
   }
   .legacy-sw {
     width: 30px;
@@ -274,7 +278,7 @@
     width: 18px;
     height: 18px;
     top: -3px;
-    left: -2px;
+    inset-inline-start: -2px;
     background: #f1f1f1;
     box-shadow: 0 1px 3px rgb(0 0 0 / 40%);
   }
@@ -283,7 +287,7 @@
     background: color-mix(in srgb, var(--m-primary) 45%, transparent);
   }
   .legacy-sw.on::after {
-    left: 14px;
+    inset-inline-start: 14px;
     background: var(--m-primary);
   }
 
@@ -467,6 +471,7 @@
     font-size: 0.78rem;
   }
   .l-actions {
+    text-transform: uppercase;
     display: flex;
     justify-content: flex-end;
     gap: 0.4rem;

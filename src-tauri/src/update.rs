@@ -13,6 +13,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::message::{Failure, Message};
 use crate::paths::Paths;
 use crate::steps::Forward;
 
@@ -52,7 +53,7 @@ pub enum UpdateOutcome {
     /// Rarely seen: Android closes the app to replace it.
     Installed,
     Cancelled,
-    Failed { message: String },
+    Failed { error: Failure },
 }
 
 #[derive(Deserialize)]
@@ -135,7 +136,7 @@ pub fn check() -> Result<Option<Release>> {
         .timeout_global(Some(Duration::from_secs(30)))
         .build()
         .call()
-        .context("Could not reach GitHub to check for updates")?;
+        .context(Message::GithubUnreachable)?;
     let json = response.body_mut().read_to_string().context("Could not read GitHub's answer")?;
     newer_release(&json, CURRENT_VERSION)
 }
@@ -147,11 +148,11 @@ pub fn download(paths: &Paths, apk: &Apk, cancel: &AtomicBool, progress: &mut Fo
     if file_sha256(&dest).is_ok_and(|sum| sum == apk.sha256) {
         return Ok(true);
     }
-    progress.message("Downloading the update");
-    let response = agent().get(&apk.url).call().context("Could not download the update")?;
+    progress.report(Message::DownloadingUpdate);
+    let response = agent().get(&apk.url).call().context(Message::DownloadFailed)?;
     let done = save(&read_ahead(response.into_body().into_reader()), apk, &dest, cancel, STALL, progress)?;
     if done {
-        progress.message("Download verified");
+        progress.report(Message::UpdateVerified);
     }
     Ok(done)
 }
@@ -207,24 +208,24 @@ fn save(
                 return Ok(false);
             }
             let chunk = match chunks.recv_timeout(Duration::from_millis(200).min(stall)) {
-                Ok(chunk) => chunk.context("The download was interrupted")?,
+                Ok(chunk) => chunk.context(Message::DownloadInterrupted)?,
                 Err(RecvTimeoutError::Disconnected) => break,
                 Err(RecvTimeoutError::Timeout) if last.elapsed() >= stall => {
-                    bail!("The download stalled. Check your connection and try again.")
+                    bail!(Message::DownloadStalled)
                 }
                 Err(RecvTimeoutError::Timeout) => continue,
             };
             last = Instant::now();
             received += chunk.len() as u64;
             if received > apk.size {
-                bail!("The download is larger than the release says.");
+                bail!(Message::DownloadTooLarge);
             }
             hash.update(&chunk);
             out.write_all(&chunk).context("writing the update")?;
             progress.entry(received as usize, apk.size as usize, "");
         }
         if received != apk.size || crate::server::hex(&hash.finalize()) != apk.sha256 {
-            bail!("The download is damaged: it does not match the release's checksum. Try again.");
+            bail!(Message::DownloadDamaged);
         }
         out.sync_all()?;
         Ok(true)

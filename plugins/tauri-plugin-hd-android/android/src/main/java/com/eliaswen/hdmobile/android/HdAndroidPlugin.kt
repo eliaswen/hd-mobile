@@ -45,6 +45,7 @@ class SessionArgs {
 
 @InvokeArg
 class ServiceArgs {
+    lateinit var channel: String
     lateinit var title: String
     lateinit var text: String
 }
@@ -234,6 +235,7 @@ class HdAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     fun startService(invoke: Invoke) {
         val args = invoke.parseArgs(ServiceArgs::class.java)
         val intent = Intent(activity, ServerService::class.java)
+            .putExtra(ServerService.EXTRA_CHANNEL, args.channel)
             .putExtra(ServerService.EXTRA_TITLE, args.title)
             .putExtra(ServerService.EXTRA_TEXT, args.text)
         try {

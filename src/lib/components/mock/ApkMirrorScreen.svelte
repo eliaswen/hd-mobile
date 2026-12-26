@@ -1,9 +1,10 @@
 <script lang="ts">
-  // The APKMirror download page, drawn loosely (no site art), and the way to
+  // The APKMirror download page (always in English), drawn loosely (no site art), and the way to
   // the file: scroll past the ads to DOWNLOAD APK, close the ad that may pop
   // up, then accept the download prompt of the user's browser.
   import { fade, fly } from "svelte/transition";
   import type { BrowserFlow } from "../../browser";
+  import { t } from "../../i18n/index.svelte";
   import type { Skin } from "../../skin";
   import Phone from "./Phone.svelte";
   import Tap from "./Tap.svelte";
@@ -12,7 +13,7 @@
   let { skin, abi, browser }: { skin: Skin; abi: string; browser: BrowserFlow } = $props();
 
   type Scene = "top" | "scroll" | "download" | "ad" | "close" | "save" | "confirm" | "done" | "fade";
-  const t = timeline<Scene>(() => [
+  const scene = timeline<Scene>(() => [
     ["top", 1100],
     ["scroll", 1400],
     ["download", 950],
@@ -38,9 +39,9 @@
     if (!viewport || !button) return 0;
     return Math.max(0, button.offsetTop + button.offsetHeight / 2 - viewport.clientHeight * 0.5);
   });
-  const scrolled = $derived(t.reached("scroll"));
-  const ad = $derived(t.at === "ad" || t.at === "close");
-  const prompt = $derived(t.at === "save" || t.at === "confirm");
+  const scrolled = $derived(scene.reached("scroll"));
+  const ad = $derived(scene.at === "ad" || scene.at === "close");
+  const prompt = $derived(scene.at === "save" || scene.at === "confirm");
   const themed = $derived(browser !== "samsung" && browser !== "firefox");
   const fileName = $derived(`com.supercell.hayday_1_43_150-1598_minAPI16(${abi})(nodpi)_apkmirror.com.apk`);
 </script>
@@ -50,17 +51,17 @@
 {/snippet}
 
 {#snippet download(label: string, cls: string)}
-  <span class="{cls} m-target on">{label}{#if t.at === "confirm"}<Tap />{/if}</span>
+  <span class="{cls} m-target on">{label}{#if scene.at === "confirm"}<Tap />{/if}</span>
 {/snippet}
 
-<Phone {skin} dim={t.at === "fade"}>
-  <div class={["toolbar", { themed }]}>
+<Phone {skin} dim={scene.at === "fade"}>
+  <div class={["toolbar", { themed }]} dir="ltr">
     <span class="home">⌂</span>
     <span class="url">apkmirror.com/apk/supercell/hay-day…</span>
     <span class="tabs">1</span>
   </div>
   <div class="viewport" bind:this={viewport} bind:clientWidth={width}>
-    <div class={["page", { scrolled }]} style:transform="translateY({scrolled ? -offset : 0}px)">
+    <div class={["page", { scrolled }]} dir="ltr" style:transform="translateY({scrolled ? -offset : 0}px)">
       <div class="site"><span class="menu">☰</span> APKMirror</div>
       <div class="title">
         <div class="game"></div>
@@ -79,24 +80,24 @@
       </div>
       <div class="ad-slot tall">Advertisement</div>
       <div class="verified"><span class="check">✓</span> Verified safe to install</div>
-      <div class={["dl m-target", { on: t.at === "scroll" || t.at === "download" }]} bind:this={button}>
+      <div class={["dl m-target", { on: scene.at === "scroll" || scene.at === "download" }]} bind:this={button}>
         <span class="arrow">⤓</span>
         <span><strong>DOWNLOAD APK</strong><small>110.50 MB</small></span>
-        {#if t.at === "download"}<Tap />{/if}
+        {#if scene.at === "download"}<Tap />{/if}
       </div>
       <div class="newer">A more recent upload may be available below!</div>
       <div class="ad-slot tall">Advertisement</div>
     </div>
 
-    {#if t.at === "scroll"}
+    {#if scene.at === "scroll"}
       <span class="swipe" aria-hidden="true"></span>
     {/if}
 
     {#if ad}
       <div class="overlay blur" in:fade={{ duration: ms(220) }} out:fade={{ duration: ms(100) }}>
-        <span class="close m-target on">Close{#if t.at === "close"}<Tap />{/if}</span>
+        <span class="close m-target on">{t("mock.close")}{#if scene.at === "close"}<Tap />{/if}</span>
         <div class="ad-card">
-          <span class="ad-label">Ad</span>
+          <span class="ad-label">{t("mock.ad")}</span>
           {@render ph("80%")}
           {@render ph("55%")}
           <span class="ad-button"></span>
@@ -109,12 +110,12 @@
         <!-- Firefox: a sheet from the bottom. -->
         <div class="overlay bottom" transition:fade={{ duration: ms(220) }}>
           <div class="sheet" in:fly={{ y: 80, duration: ms(260) }}>
-            <div class="sheet-title">Download file</div>
+            <div class="sheet-title">{t("mock.downloadFile")}</div>
             <div class="sheet-file">{fileName}</div>
             <div class="sheet-size">110.50 MB</div>
             <div class="sheet-actions">
-              <span>Cancel</span>
-              {@render download("Download", "ff-primary")}
+              <span>{t("mock.cancel")}</span>
+              {@render download(t("mock.download"), "ff-primary")}
             </div>
           </div>
         </div>
@@ -122,21 +123,21 @@
         <!-- Samsung Internet warns about APK files. -->
         <div class="overlay bottom" transition:fade={{ duration: ms(220) }}>
           <div class="sb-dialog">
-            <div class="sb-title">Download file?</div>
-            <div class="sb-text">This type of file can harm your device. Download {fileName} anyway?</div>
+            <div class="sb-title">{t("mock.downloadFileQuestion")}</div>
+            <div class="sb-text">{t("mock.downloadHarm", { file: fileName })}</div>
             <div class="sb-actions">
-              <span>Cancel</span><span class="sb-bar"></span>{@render download("Download", "sb-primary")}
+              <span>{t("mock.cancel")}</span><span class="sb-bar"></span>{@render download(t("mock.download"), "sb-primary")}
             </div>
           </div>
         </div>
       {:else if browser === "other"}
         <div class="overlay" transition:fade={{ duration: ms(220) }}>
           <div class="generic">
-            <div class="cd-title">Download this file?</div>
+            <div class="cd-title">{t("mock.downloadThisQuestion")}</div>
             <div class="cd-field">{fileName}</div>
             <div class="cd-actions">
-              <span>Cancel</span>
-              {@render download("Download", "cd-primary")}
+              <span>{t("mock.cancel")}</span>
+              {@render download(t("mock.download"), "cd-primary")}
             </div>
           </div>
         </div>
@@ -144,33 +145,33 @@
         <!-- Chromium: "Choose where to download". -->
         <div class="overlay" transition:fade={{ duration: ms(220) }}>
           <div class="chrome-dialog">
-            <div class="cd-title">Choose where to download</div>
+            <div class="cd-title">{t("mock.chooseWhere")}</div>
             <div class="cd-size">110.50 MB</div>
             <div class="cd-field">{fileName}</div>
-            <div class="cd-field">Downloads</div>
+            <div class="cd-field">{t("mock.downloads")}</div>
             <div class="cd-actions">
-              <span>Cancel</span>
-              {@render download("Download", "cd-primary")}
+              <span>{t("mock.cancel")}</span>
+              {@render download(t("mock.download"), "cd-primary")}
             </div>
           </div>
         </div>
       {/if}
     {/if}
 
-    {#if t.at === "done"}
+    {#if scene.at === "done"}
       {#if browser === "chrome" || browser === "brave"}
         <div class="toast" in:fly={{ y: -24, duration: ms(300) }} out:fade={{ duration: ms(200) }}>
           <span class="tick">✓</span>
-          <span class="grow"><strong>File downloaded</strong><small>(110.50 MB)</small></span>
-          <span class="open">Open</span>
+          <span class="grow"><strong>{t("mock.fileDownloaded")}</strong><small>(110.50 MB)</small></span>
+          <span class="open">{t("mock.open")}</span>
         </div>
       {:else}
         <div class="toast low" in:fly={{ y: 24, duration: ms(300) }} out:fade={{ duration: ms(200) }}>
           <span class="tick">✓</span>
-          <span class="grow"><strong>{browser === "firefox" ? "Download completed" : "Downloaded"}</strong><small
+          <span class="grow"><strong>{browser === "firefox" ? t("mock.downloadCompleted") : t("mock.downloaded")}</strong><small
               >{fileName}</small
             ></span>
-          <span class="open">Open</span>
+          <span class="open">{t("mock.open")}</span>
         </div>
       {/if}
     {/if}
@@ -466,13 +467,13 @@
     margin-bottom: 0.4rem;
   }
   .generic .cd-field {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   .cd-field {
     font-size: 0.72rem;
     border-bottom: 1px solid #49454f;
     padding: 0.35rem 0 0.15rem;
-    margin-left: 1.4rem;
+    margin-inline-start: 1.4rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -512,7 +513,7 @@
     box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
   }
   .toast small {
-    text-align: left;
+    text-align: start;
     color: #49454f;
     white-space: nowrap;
     overflow: hidden;

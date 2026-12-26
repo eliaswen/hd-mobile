@@ -1,7 +1,9 @@
 <script lang="ts">
   // Shown when Install is tapped: what Android will ask next, before the
   // installer opens. Continue starts the install.
+  import { t } from "../i18n/index.svelte";
   import type { Skin } from "../skin";
+  import Rich from "./Rich.svelte";
   import InstallerScreen from "./mock/InstallerScreen.svelte";
   import PlayProtectScreen from "./mock/PlayProtectScreen.svelte";
 
@@ -19,39 +21,32 @@
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
   });
-
-  const installText = $derived(
-    skin === "xiaomi"
-      ? "Tap Install at the bottom. If Xiaomi's installer scans the app and warns about it, choose to continue the installation."
-      : "Tap Install. It says update instead of install if a patched build is already there.",
-  );
 </script>
 
 <dialog bind:this={dialog} oncancel={(e) => (e.preventDefault(), oncancel())} aria-labelledby="install-modal-title">
   <div class="sheet">
-    <h2 id="install-modal-title">Before you install</h2>
+    <h2 id="install-modal-title">{t("installModal.title")}</h2>
 
     {#if open}
       <!-- Mounted only while open, so the animations start from the top. -->
       <section>
-        <h3><span class="n">1</span> Confirm the install</h3>
-        <p class="small">{installText}</p>
+        <h3><span class="n">1</span> {t("installModal.confirm")}</h3>
+        <p class="small"><Rich key={skin === "xiaomi" ? "installModal.xiaomi" : "installModal.text"} /></p>
         <InstallerScreen {skin} />
       </section>
 
       <section>
-        <h3><span class="n">2</span> Get past Google Play Protect</h3>
+        <h3><span class="n">2</span> {t("installModal.playProtect")}</h3>
         <p class="small">
-          Play Protect may block the game because it was made for an older Android. Tap <strong>More details</strong>,
-          then <strong>Install anyway</strong>. Do not tap OK: that cancels the install.
+          <Rich key="installModal.playProtectText" />
         </p>
         <PlayProtectScreen {skin} />
       </section>
     {/if}
 
     <div class="actions">
-      <button onclick={oncancel}>Cancel</button>
-      <button class="primary" onclick={oncontinue}>Continue</button>
+      <button onclick={oncancel}>{t("common.cancel")}</button>
+      <button class="primary" onclick={oncontinue}>{t("common.continue")}</button>
     </div>
   </div>
 </dialog>

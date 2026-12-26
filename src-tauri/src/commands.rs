@@ -1,5 +1,5 @@
 //! The commands the UI calls. Each failure is logged in full and returned as
-//! a readable message.
+//! a message the UI translates.
 
 use std::io::Write;
 use std::sync::Arc;
@@ -16,7 +16,8 @@ use crate::app::App;
 use crate::assets::{self, AssetFile, AssetText};
 use crate::backup;
 use crate::logging::LogLine;
-use crate::server::ServerStatus;
+use crate::message::{Failure, Message};
+use crate::server::{NotificationText, ServerStatus};
 use crate::settings::ServerSettings;
 use crate::setup::{ApkVerdict, Files, GameStatus, Outdated, PatchRecord, ResourcesRecord, SetupRecords, Step};
 use crate::steps::{
@@ -24,12 +25,12 @@ use crate::steps::{
 };
 use crate::update::{self, Release, UpdateOutcome};
 
-type CmdResult<T> = std::result::Result<T, String>;
+type CmdResult<T> = std::result::Result<T, Failure>;
 
-/// Log the whole error chain and hand the UI a readable message.
-fn fail(context: &str, error: anyhow::Error) -> String {
+/// Log the whole error chain and hand the UI a message it can translate.
+fn fail(context: &str, error: anyhow::Error) -> Failure {
     tracing::error!(error = format!("{error:#}"), "{context}");
-    format!("{error:#}")
+    Failure::from(&error)
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
@@ -206,9 +207,9 @@ pub async fn pick_apk<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> C
             .context("opening the picked file")?;
         let size = file.metadata().ok().map(|m| m.len()).filter(|n| *n > 0);
         let mut forward = Forward::new("copy", sink);
-        forward.message("Copying the APK into the app's storage");
+        forward.report(Message::CopyingApk);
         let copied = steps::copy_apk(file, size, &dest, &mut forward)?;
-        forward.message("Checking the APK");
+        forward.report(Message::CheckingApk);
         let verdict = steps::inspect(&dest, &abis);
         if !matches!(verdict, ApkVerdict::Supported { .. }) {
             let _ = std::fs::remove_file(&dest);
@@ -232,12 +233,12 @@ pub async fn run_resources<R: Runtime>(app: AppHandle<R>, state: State<'_, App>)
     if state.server.is_running().await {
         return Err(fail(
             "resources",
-            anyhow!("Stop the server first: it is using the resources."),
+            anyhow!(Message::StopServerForResources),
         ));
     }
     let apk = state.paths.picked_apk();
     if state.settings().setup.apk.is_none() || !apk.is_file() {
-        return Err(fail("resources", anyhow!("Pick the APK first.")));
+        return Err(fail("resources", anyhow!(Message::PickApkFirst)));
     }
     let paths = state.paths.clone();
     let sink = progress_sink(&app);
@@ -256,7 +257,7 @@ pub async fn run_patch<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> 
     let _busy = state.begin("Patch").map_err(|e| fail("patch", e))?;
     let apk = state.paths.picked_apk();
     let Some(picked) = state.settings().setup.apk.filter(|_| apk.is_file()) else {
-        return Err(fail("patch", anyhow!("Pick the APK first.")));
+        return Err(fail("patch", anyhow!(Message::PickApkFirst)));
     };
     let paths = state.paths.clone();
     let sink = progress_sink(&app);
@@ -284,7 +285,7 @@ fn finish_if_done(state: &App) {
 pub async fn install_game(state: State<'_, App>) -> CmdResult<InstallOutcome> {
     let _busy = state.begin("Install").map_err(|e| fail("install", e))?;
     let Some(patch) = state.settings().setup.patch else {
-        return Err(fail("install", anyhow!("Patch the APK first.")));
+        return Err(fail("install", anyhow!(Message::PatchFirst)));
     };
     let platform = Arc::clone(&state.platform);
     let paths = state.paths.clone();
@@ -382,14 +383,13 @@ pub async fn game_status(state: State<'_, App>) -> CmdResult<GameView> {
 }
 
 #[tauri::command]
-pub async fn server_start(state: State<'_, App>) -> CmdResult<()> {
+pub async fn server_start(state: State<'_, App>, notification: NotificationText) -> CmdResult<()> {
     let settings = state.settings();
     let patched_key = settings.setup.patch.as_ref().map(|p| p.server_key.clone());
     state
         .server
-        .start(&state.paths, &settings.server, patched_key.as_deref(), state.idle_limit())
-        .await
-        .map_err(|e| format!("{e:#}"))?;
+        .start(&state.paths, &settings.server, patched_key.as_deref(), notification, state.idle_limit())
+        .await?;
     if settings.server.launch_game {
         launch_game(state).await?;
     }
@@ -398,9 +398,15 @@ pub async fn server_start(state: State<'_, App>) -> CmdResult<()> {
 
 #[tauri::command]
 pub async fn launch_game(state: State<'_, App>) -> CmdResult<()> {
+    let settings = state.settings();
+    let package = settings.setup.game_package();
+    // Off Android `launch_app` explains itself.
+    if state.platform.is_android() && !state.platform.package_info(package).map_err(|e| fail("open game", e))?.installed {
+        return Err(fail("open game", anyhow!(Message::GameNotInstalled)));
+    }
     state
         .platform
-        .launch_app(state.settings().setup.game_package())
+        .launch_app(package)
         .map_err(|e| fail("open game", e))
 }
 
@@ -475,10 +481,10 @@ pub async fn install_update<R: Runtime>(app: AppHandle<R>, state: State<'_, App>
         Err(poisoned) => poisoned.into_inner().clone(),
     }
     .and_then(|release| release.apk)
-    .ok_or_else(|| fail("update", anyhow!("There is no update to install. Check for updates again.")))?;
+    .ok_or_else(|| fail("update", anyhow!(Message::NoUpdate)))?;
     let server_stopped = async || {
         if state.server.is_running().await {
-            return Err(fail("update", anyhow!("Stop the server first: the update closes the app.")));
+            return Err(fail("update", anyhow!(Message::StopServerForUpdate)));
         }
         Ok(())
     };
@@ -514,7 +520,10 @@ pub async fn install_update<R: Runtime>(app: AppHandle<R>, state: State<'_, App>
         SessionEnd::Installed => UpdateOutcome::Installed,
         SessionEnd::Cancelled => UpdateOutcome::Cancelled,
         SessionEnd::Failed(message) => UpdateOutcome::Failed {
-            message: format!("Android could not install the update: {message}"),
+            error: Failure {
+                message: Some(Message::UpdateInstallFailed),
+                detail: Some(message),
+            },
         },
     })
 }
@@ -631,7 +640,7 @@ pub async fn backup_export<R: Runtime>(
     // A copy of saves in use could be torn, and reading an open SQLite
     // database from this process would drop the server's file lock.
     if state.server.is_running().await {
-        return Err(fail("backup", anyhow!("Stop the server before exporting a backup.")));
+        return Err(fail("backup", anyhow!(Message::StopServerForExport)));
     }
     let paths = state.paths.clone();
     let settings = state.settings();
@@ -684,7 +693,7 @@ pub async fn backup_pick<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -
         let mut data = Vec::new();
         std::io::Read::read_to_end(&mut file, &mut data).context("reading the backup")?;
         if data.len() > 512 << 20 {
-            bail!("This file is too large to be an hd-mobile backup.");
+            bail!(Message::BackupTooLarge);
         }
         crate::settings::write_atomic(&dest, &data)?;
         Ok(backup::is_encrypted(&data))
@@ -698,11 +707,11 @@ pub async fn backup_pick<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -
 pub async fn backup_import(state: State<'_, App>, passphrase: Option<String>) -> CmdResult<backup::Contents> {
     let _busy = state.begin("Restore").map_err(|e| fail("restore", e))?;
     if state.server.is_running().await {
-        return Err(fail("restore", anyhow!("Stop the server before restoring a backup.")));
+        return Err(fail("restore", anyhow!(Message::StopServerForRestore)));
     }
     let paths = state.paths.clone();
     let (settings, contents) = blocking(move || {
-        let data = std::fs::read(paths.pending_import()).context("The picked backup is gone; pick it again.")?;
+        let data = std::fs::read(paths.pending_import()).context(Message::BackupGone)?;
         let restore = backup::read(&data, passphrase.as_deref())?;
         let contents = restore.contents.clone();
         let settings = restore.apply(&paths)?;

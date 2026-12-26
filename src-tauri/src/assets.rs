@@ -11,6 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
 
+use crate::message::Message;
 use crate::paths::Paths;
 use crate::settings::write_atomic;
 
@@ -173,7 +174,7 @@ fn from_editor(name: &str, original: &str, text: &str) -> String {
 /// Refuse text the game could not read, which can stop it from starting.
 fn check(name: &str, original: &str, text: &str) -> Result<()> {
     if is_json(name) {
-        serde_json::from_str::<serde::de::IgnoredAny>(text).context("This is not valid JSON")?;
+        serde_json::from_str::<serde::de::IgnoredAny>(text).context(Message::InvalidJson)?;
     } else if check_csv(original).is_ok() {
         // A few originals do not follow the rules themselves.
         check_csv(text)?;
@@ -192,7 +193,7 @@ fn check_csv(text: &str) -> Result<()> {
             '\n' if !quoted => {
                 let columns = *header.get_or_insert(cells);
                 if cells > columns {
-                    bail!("The row at line {row_line} has {cells} cells, but the table has {columns} columns.");
+                    bail!(Message::CsvTooManyCells { line: row_line, cells, columns });
                 }
                 cells = 1;
                 line += 1;
@@ -202,7 +203,7 @@ fn check_csv(text: &str) -> Result<()> {
             _ => {}
         }
     }
-    ensure!(!quoted, "The row at line {row_line} has a quote (\") that is never closed.");
+    ensure!(!quoted, Message::CsvOpenQuote { line: row_line });
     Ok(())
 }
 

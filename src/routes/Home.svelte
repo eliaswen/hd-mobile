@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, errorText } from "../lib/api";
+  import { api, errorText, failureText, type GameStatus } from "../lib/api";
   import { ago, app, formatTime } from "../lib/state.svelte";
+  import { t } from "../lib/i18n/index.svelte";
+  import Rich from "../lib/components/Rich.svelte";
   import UpdatePrompt from "../lib/components/UpdatePrompt.svelte";
 
   let { onsetup }: { onsetup: () => void } = $props();
@@ -44,44 +46,21 @@
     }
   }
 
-  const gameText: Record<string, { label: string; tone: string; detail: string }> = {
-    patched: { label: "Patched", tone: "ok", detail: "Installed and patched by this app." },
-    original: {
-      label: "Original",
-      tone: "warn",
-      detail: "The original game is installed. It does not connect to this server; run setup to replace it.",
-    },
-    missing: { label: "Not installed", tone: "warn", detail: "Hay Day is not installed. Run the setup to install it." },
-    foreign: {
-      label: "Other build",
-      tone: "warn",
-      detail: "A Hay Day signed with another key is installed. It may not connect to this server.",
-    },
-  };
-
-  function stateLabel(): string {
-    switch (server.state) {
-      case "running":
-        return "Listening";
-      case "starting":
-        return "Starting…";
-      case "stopping":
-        return "Stopping…";
-      case "failed":
-        return "Failed";
-      default:
-        return "Stopped";
-    }
-  }
+  const details = {
+    patched: "home.patchedDetail",
+    original: "home.originalDetail",
+    missing: "home.missingDetail",
+    foreign: "home.foreignDetail",
+  } as const satisfies Record<GameStatus, string>;
 </script>
 
-<h1>Home</h1>
+<h1>{t("app.home")}</h1>
 
 <UpdatePrompt />
 
 {#if !ready}
   <div class="notice warn">
-    Setup is not finished. <button class="link" onclick={onsetup}>Continue setup</button>
+    <Rich key="home.setupUnfinished" onlink={onsetup} />
   </div>
 {/if}
 
@@ -90,41 +69,41 @@
     class={["play", { on: running }]}
     onclick={toggle}
     disabled={busy || transitioning || (!running && !ready)}
-    aria-label={running ? "Stop the server" : "Start the server"}
+    aria-label={running ? t("home.stop") : t("home.start")}
   >
     <span class="icon" aria-hidden="true">{running ? "■" : "▶"}</span>
-    <span>{running ? "Stop" : "Play"}</span>
+    <span>{running ? t("home.stopButton") : t("home.playButton")}</span>
   </button>
   <p class="state">
-    <span class={["badge", { ok: running, error: server.state === "failed" }]}>{stateLabel()}</span>
+    <span class={["badge", { ok: running, error: server.state === "failed" }]}>{t(`home.state.${server.state}`)}</span>
   </p>
   {#if server.state === "running"}
     <dl class="facts">
-      <dt>Game</dt>
+      <dt>{t("home.game")}</dt>
       <dd class="mono">{server.game}</dd>
-      <dt>Bootstrap</dt>
+      <dt>{t("home.bootstrap")}</dt>
       <dd class="mono">{server.http}</dd>
-      <dt>Since</dt>
+      <dt>{t("home.since")}</dt>
       <dd>{formatTime(server.since)}</dd>
-      <dt>Connections</dt>
+      <dt>{t("home.connections")}</dt>
       <dd>
         {server.connections ?? 0}{#if server.connections}
-          <span class="badge ok">Game connected</span>{/if}
+          <span class="badge ok">{t("home.gameConnected")}</span>{/if}
       </dd>
-      <dt>Last activity</dt>
-      <dd>{server.lastActivity ? ago(server.lastActivity, now) : "none yet"}</dd>
+      <dt>{t("home.lastActivity")}</dt>
+      <dd>{server.lastActivity ? ago(server.lastActivity, now) : t("home.noActivity")}</dd>
       {#if server.idleStopIn !== null}
-        <dt>Auto-stop</dt>
-        <dd>in {Math.ceil(server.idleStopIn / 60)} min without a game connection</dd>
+        <dt>{t("home.autoStop")}</dt>
+        <dd>{t("home.autoStopIn", { minutes: Math.ceil(server.idleStopIn / 60) })}</dd>
       {/if}
     </dl>
     {#if app.game?.status === "patched"}
-      <button class="open" onclick={openGame}>Open Hay Day</button>
+      <button class="open" onclick={openGame}>{t("home.openGame")}</button>
     {/if}
-  {:else if server.state === "stopped" && server.reason}
-    <div class="notice info small">{server.reason}</div>
+  {:else if server.state === "stopped" && server.idleMinutes !== null}
+    <div class="notice info small">{t("home.idleStopped", { minutes: server.idleMinutes })}</div>
   {:else if server.state === "failed"}
-    <div class="notice error small">{server.message}</div>
+    <div class="notice error small">{failureText(server.error)}</div>
   {/if}
   {#if error && server.state !== "failed"}
     <div class="notice error small">{error}</div>
@@ -132,21 +111,21 @@
 </section>
 
 <section class="card">
-  <h2>Game</h2>
+  <h2>{t("home.game")}</h2>
   {#if app.game}
-    {const g = $derived(gameText[app.game.status])}
-    <p><span class="badge {g.tone}">{g.label}</span> {#if app.game.versionName}<span class="small muted"
-          >version {app.game.versionName}</span
+    {const status = $derived(app.game.status)}
+    <p><span class="badge {status === "patched" ? "ok" : "warn"}">{t(`home.${status}`)}</span> {#if app.game.versionName}<span class="small muted"
+          >{t("home.version", { version: app.game.versionName })}</span
         >{/if}</p>
-    <p class="small">{g.detail}</p>
+    <p class="small">{t(details[status])}</p>
   {:else if app.gameError}
     <p class="small muted">{app.gameError}</p>
   {:else}
-    <p class="small muted">Checking…</p>
+    <p class="small muted">{t("common.checking")}</p>
   {/if}
   {#if x86}
     <div class="notice info small">
-      The x86 build of the game sometimes crashes on start-up. Just open it again.
+      {t("home.x86Crash")}
     </div>
   {/if}
 </section>
@@ -188,7 +167,7 @@
     margin-bottom: 0.8rem;
   }
   .facts {
-    text-align: left;
+    text-align: start;
   }
   .open {
     margin-top: 0.9rem;

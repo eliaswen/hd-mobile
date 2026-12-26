@@ -11,6 +11,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::message::Message;
 use crate::setup::SetupRecords;
 
 /// The schema version this build writes.
@@ -138,12 +139,10 @@ impl ServerSettings {
         if let Some(minutes) = self.idle_stop_minutes
             && !(1..=MAX_IDLE_MINUTES).contains(&minutes)
         {
-            bail!("idle auto-stop must be between 1 and {MAX_IDLE_MINUTES} minutes");
+            bail!(Message::IdleMinutesRange { max: MAX_IDLE_MINUTES });
         }
-        for (name, value) in [("cash", self.cash), ("diamonds", self.diamonds)] {
-            if value.is_some_and(|v| v > i32::MAX as u32) {
-                bail!("starting {name} must be at most {}", i32::MAX);
-            }
+        if [self.cash, self.diamonds].iter().flatten().any(|v| *v > i32::MAX as u32) {
+            bail!(Message::StartingAmountRange { max: i32::MAX });
         }
         Ok(())
     }

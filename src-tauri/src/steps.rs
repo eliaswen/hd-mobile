@@ -11,6 +11,7 @@ use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
 use crate::logging::now_millis;
+use crate::message::{Failure, Message};
 use crate::paths::Paths;
 use crate::platform::Platform;
 use crate::setup::{
@@ -26,6 +27,9 @@ pub const SERVER_VERSION: &str = env!("HD_SERVER_VERSION");
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Progress {
     Step { index: usize, total: usize, title: String },
+    /// One of the app's own messages, which the UI translates.
+    Report { message: Message },
+    /// A line from hd-patcher or hd-dumper, in English.
     Message { text: String },
     Entry { done: usize, total: usize, name: String },
     Done { text: String, millis: u64 },
@@ -64,6 +68,11 @@ impl Forward {
             task: self.task,
             progress,
         })
+    }
+
+    pub fn report(&self, message: Message) {
+        tracing::info!(task = self.task, "{message}");
+        self.send(Progress::Report { message })
     }
 
     pub fn message(&self, text: &str) {
@@ -231,11 +240,10 @@ pub fn resources(paths: &Paths, apk: &Path, progress: &mut Forward) -> Result<Re
     }
     swap_in(&fresh_assets, &assets)?;
     swap_in(&fresh, &target)?;
-    progress.message(&format!(
-        "Wrote {} resource files and {} game files",
-        summary.files.len(),
-        summary.client_assets.unwrap_or_default()
-    ));
+    progress.report(Message::ResourcesWritten {
+        resources: summary.files.len(),
+        files: summary.client_assets.unwrap_or_default(),
+    });
     Ok(ResourcesRecord {
         dumper_version: DUMPER_VERSION.into(),
         apk_sha256: summary.apk_sha256,
@@ -291,7 +299,7 @@ pub enum InstallOutcome {
     NeedsPermission,
     Installed { record: InstallRecord },
     Cancelled,
-    Failed { message: String },
+    Failed { error: Failure },
 }
 
 /// How a `PackageInstaller` session ended.
@@ -345,7 +353,7 @@ pub fn install(
 ) -> Result<InstallOutcome> {
     let apk = paths.patched_apk();
     if !apk.is_file() {
-        bail!("The patched APK is gone. Run the Patch step again.");
+        bail!(Message::PatchedApkGone);
     }
     match game_status(platform, package, Some(own_certificate))? {
         status @ (GameStatus::Original | GameStatus::Foreign) => {
@@ -362,13 +370,16 @@ pub fn install(
         SessionEnd::Cancelled => return Ok(InstallOutcome::Cancelled),
         SessionEnd::Failed(message) => {
             return Ok(InstallOutcome::Failed {
-                message: format!("Android could not install the game: {message}"),
+                error: Failure {
+                    message: Some(Message::InstallFailed),
+                    detail: Some(message),
+                },
             });
         }
     }
     if game_status(platform, package, Some(own_certificate))? != GameStatus::Patched {
         return Ok(InstallOutcome::Failed {
-            message: "The installer reported success, but the installed game is not the patched one.".into(),
+            error: Message::InstalledNotPatched.into(),
         });
     }
     Ok(InstallOutcome::Installed {
@@ -490,7 +501,7 @@ mod tests {
             message: Some("INSTALL_FAILED_UPDATE_INCOMPATIBLE".into()),
         }];
         let outcome = install(&mock, &paths, GAME_PACKAGE, "own", "1", &AtomicBool::new(false), POLL).unwrap();
-        assert!(matches!(outcome, InstallOutcome::Failed { message } if message.contains("INCOMPATIBLE")));
+        assert!(matches!(outcome, InstallOutcome::Failed { error } if error.detail.as_ref().is_some_and(|d| d.contains("INCOMPATIBLE"))));
     }
 
     #[test]

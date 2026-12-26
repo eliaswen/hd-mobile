@@ -1,6 +1,7 @@
 <script lang="ts">
   // The system's "Do you want to install this app?" prompt, per skin.
   // Animated: tap Install, then the prompt turns into "Installing…".
+  import { t } from "../../i18n/index.svelte";
   import type { Skin } from "../../skin";
   import Phone from "./Phone.svelte";
   import Tap from "./Tap.svelte";
@@ -8,7 +9,7 @@
 
   let { skin }: { skin: Skin } = $props();
 
-  const t = timeline(
+  const scene = timeline(
     () =>
       [
         ["idle", 1100],
@@ -17,8 +18,8 @@
         ["fade", 450],
       ] as const,
   );
-  const on = $derived(t.at === "idle" || t.at === "tap");
-  const installing = $derived(t.reached("installing"));
+  const on = $derived(scene.at === "idle" || scene.at === "tap");
+  const installing = $derived(scene.reached("installing"));
 </script>
 
 {#snippet progress()}
@@ -26,66 +27,66 @@
 {/snippet}
 
 {#if skin === "xiaomi"}
-  <Phone {skin} dim={t.at === "fade"}>
+  <Phone {skin} dim={scene.at === "fade"}>
     <div class="x-page">
       <div class="game big"></div>
       <div class="x-name">Hay Day</div>
-      <div class="sub">{installing ? "Installing…" : "Version 1.43.150"}</div>
+      <div class="sub">{installing ? t("mock.installing") : t("mock.version", { version: "1.43.150" })}</div>
       <div class="grow"></div>
       {#if installing}
         {@render progress()}
       {:else}
-        <div class={["x-button m-target", { on }]}>Install{#if t.at === "tap"}<Tap />{/if}</div>
+        <div class={["x-button m-target", { on }]}>{t("mock.install")}{#if scene.at === "tap"}<Tap />{/if}</div>
       {/if}
     </div>
   </Phone>
 {:else if skin === "legacy"}
-  <Phone {skin} dim={t.at === "fade"}>
+  <Phone {skin} dim={scene.at === "fade"}>
     <div class="l-head"><div class="game"></div><span>Hay Day</span></div>
     <div class="l-body">
       {#if installing}
-        Installing…
+        {t("mock.installing")}
         {@render progress()}
       {:else}
-        Do you want to install this application? It does not require any special access.
+        {t("mock.legacyInstallQuestion")}
       {/if}
     </div>
     <div class="grow"></div>
     {#if !installing}
       <div class="l-actions">
-        <span>CANCEL</span><span class={["m-target", { on }]}>INSTALL{#if t.at === "tap"}<Tap />{/if}</span>
+        <span>{t("mock.cancel")}</span><span class={["m-target", { on }]}>{t("mock.install")}{#if scene.at === "tap"}<Tap />{/if}</span>
       </div>
     {/if}
   </Phone>
 {:else if skin === "samsung"}
-  <Phone {skin} scrim dim={t.at === "fade"}>
+  <Phone {skin} scrim dim={scene.at === "fade"}>
     <div class="s-dialog">
       <div class="game"></div>
       <div class="s-name">Hay Day</div>
       {#if installing}
-        <div class="s-body">Installing…</div>
+        <div class="s-body">{t("mock.installing")}</div>
         {@render progress()}
       {:else}
-        <div class="s-body">Do you want to install this app?</div>
+        <div class="s-body">{t("mock.installQuestion")}</div>
         <div class="s-actions">
-          <span>Cancel</span><span class="bar"></span><span class={["m-target", { on }]}
-            >Install{#if t.at === "tap"}<Tap />{/if}</span
+          <span>{t("mock.cancel")}</span><span class="bar"></span><span class={["m-target", { on }]}
+            >{t("mock.install")}{#if scene.at === "tap"}<Tap />{/if}</span
           >
         </div>
       {/if}
     </div>
   </Phone>
 {:else}
-  <Phone {skin} scrim dim={t.at === "fade"}>
+  <Phone {skin} scrim dim={scene.at === "fade"}>
     <div class="p-dialog">
       <div class="p-head"><div class="game"></div><span>Hay Day</span></div>
       {#if installing}
-        <div class="p-body">Installing…</div>
+        <div class="p-body">{t("mock.installing")}</div>
         {@render progress()}
       {:else}
-        <div class="p-body">Do you want to install this app?</div>
+        <div class="p-body">{t("mock.installQuestion")}</div>
         <div class="p-actions">
-          <span>Cancel</span><span class={["m-target", { on }]}>Install{#if t.at === "tap"}<Tap />{/if}</span>
+          <span>{t("mock.cancel")}</span><span class={["m-target", { on }]}>{t("mock.install")}{#if scene.at === "tap"}<Tap />{/if}</span>
         </div>
       {/if}
     </div>
@@ -240,6 +241,7 @@
     font-size: 0.82rem;
   }
   .l-actions {
+    text-transform: uppercase;
     display: flex;
     justify-content: flex-end;
     gap: 0.4rem;

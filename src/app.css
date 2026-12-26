@@ -91,6 +91,8 @@ code,
   font-family: var(--mono);
   font-size: 0.85em;
   overflow-wrap: anywhere;
+  /* Addresses and file names keep their order in right-to-left text. */
+  unicode-bidi: plaintext;
 }
 
 .card {

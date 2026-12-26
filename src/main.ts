@@ -1,8 +1,13 @@
 import { mount } from "svelte";
 import "./app.css";
 import App from "./App.svelte";
+import { i18n } from "./lib/i18n/index.svelte";
 
 const target = document.getElementById("app");
 if (!target) throw new Error("missing #app");
 
-export default mount(App, { target });
+// If a language fails to load, the app starts in English.
+void i18n
+  .start()
+  .catch((error: unknown) => console.error("loading the language", error))
+  .then(() => mount(App, { target }));

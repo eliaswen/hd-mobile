@@ -3,6 +3,8 @@
   import { api, errorText, type BackupContents, type LogLevel, type ServerSettings, type Step, type Storage } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import { editor } from "../lib/assets.svelte";
+  import { i18n, languages, t, type Locale } from "../lib/i18n/index.svelte";
+  import Rich from "../lib/components/Rich.svelte";
   import UpdatePrompt from "../lib/components/UpdatePrompt.svelte";
 
   let { onsetup, onassets }: { onsetup: () => void; onassets: () => void } = $props();
@@ -47,7 +49,7 @@
     try {
       load(await api.updateSettings(next));
       saved = {
-        text: app.server.state === "running" ? "Saved. Restart the server to apply server options." : "Saved.",
+        text: app.server.state === "running" ? t("settings.savedRestart") : t("common.saved"),
         tone: "ok",
       };
     } catch (e) {
@@ -78,7 +80,7 @@
     checking = true;
     try {
       await app.checkUpdate(false);
-      if (!app.update) updateMessage = { text: "hd-mobile is up to date.", tone: "ok" };
+      if (!app.update) updateMessage = { text: t("settings.upToDate"), tone: "ok" };
     } catch (e) {
       updateMessage = { text: errorText(e), tone: "error" };
     } finally {
@@ -107,10 +109,10 @@
 
   function describe(c: BackupContents): string {
     const parts = [
-      c.keystore ? "signing key" : "no signing key yet",
-      c.serverKey ? "server key" : "no server key yet",
-      `${c.accounts} account file${c.accounts === 1 ? "" : "s"}`,
-      "settings",
+      c.keystore ? t("backup.signingKey") : t("backup.noSigningKey"),
+      c.serverKey ? t("backup.serverKey") : t("backup.noServerKey"),
+      t("backup.accounts", { count: c.accounts }),
+      t("backup.settings"),
     ];
     return parts.join(", ");
   }
@@ -118,18 +120,18 @@
   async function exportBackup() {
     backupMessage = null;
     if (encrypt && passphrase.length < 8) {
-      backupMessage = { text: "Use a passphrase of at least 8 characters.", tone: "error" };
+      backupMessage = { text: t("backup.tooShort"), tone: "error" };
       return;
     }
     if (encrypt && passphrase !== passphrase2) {
-      backupMessage = { text: "The passphrases do not match.", tone: "error" };
+      backupMessage = { text: t("backup.mismatch"), tone: "error" };
       return;
     }
     backupBusy = true;
     try {
       const contents = await api.backupExport(encrypt ? passphrase : null);
       if (contents) {
-        backupMessage = { text: `Backup saved: ${describe(contents)}.`, tone: "ok" };
+        backupMessage = { text: t("backup.exported", { contents: describe(contents) }), tone: "ok" };
         passphrase = passphrase2 = "";
       }
     } catch (e) {
@@ -158,7 +160,7 @@
     backupBusy = true;
     try {
       const contents = await api.backupImport(importEncrypted ? importPassphrase : null);
-      backupMessage = { text: `Restored: ${describe(contents)}.`, tone: "ok" };
+      backupMessage = { text: t("backup.restored", { contents: describe(contents) }), tone: "ok" };
       importEncrypted = null;
       importPassphrase = "";
       load(await api.getSettings());
@@ -178,27 +180,40 @@
   }
 </script>
 
-<h1>Settings</h1>
+<h1>{t("common.settings")}</h1>
 
 <section class="card">
-  <h2>Server</h2>
+  <h2>{t("settings.language")}</h2>
+  <select
+    aria-label={t("settings.language")}
+    bind:value={() => i18n.choice ?? "", (choice) => void i18n.choose((choice || null) as Locale | null)}
+  >
+    <option value="">{t("settings.languageSystem")}</option>
+    {#each Object.entries(languages) as [tag, language] (tag)}
+      <option value={tag} lang={tag}>{language.name}</option>
+    {/each}
+  </select>
+</section>
+
+<section class="card">
+  <h2>{t("settings.server")}</h2>
   {#if form}
     <label class="toggle">
-      <span>Open Hay Day on Play<br /><span class="small muted">Starts the game once the server is up</span></span>
+      <span>{t("settings.launchGame")}<br /><span class="small muted">{t("settings.launchGameHint")}</span></span>
       <input type="checkbox" bind:checked={form.launchGame} />
     </label>
     <label class="toggle">
-      <span>Stop when idle<br /><span class="small muted">After a while with no game connection</span></span>
+      <span>{t("settings.idleStop")}<br /><span class="small muted">{t("settings.idleStopHint")}</span></span>
       <input type="checkbox" bind:checked={idleOn} />
     </label>
     {#if idleOn}
       <label class="field">
-        Minutes without a connection
+        {t("settings.idleMinutes")}
         <input type="number" min="1" max="1440" bind:value={idleMinutes} />
       </label>
     {/if}
     <label class="field">
-      Log level
+      {t("settings.logLevel")}
       <select bind:value={form.logLevel}>
         {#each levels as level (level)}
           <option value={level}>{level}</option>
@@ -206,53 +221,51 @@
       </select>
     </label>
     <label class="field">
-      Farm storage
+      {t("settings.storage")}
       <select bind:value={form.storage}>
-        <option value="file">Files (JSON)</option>
-        <option value="sqlite">SQLite database</option>
+        <option value="file">{t("settings.storageFiles")}</option>
+        <option value="sqlite">{t("settings.storageSqlite")}</option>
       </select>
     </label>
-    <p class="small muted">SQLite performs better on cheaper phones with slow storage.</p>
+    <p class="small muted">{t("settings.storageHint")}</p>
     {#if form.storage !== savedStorage}
       <div class="notice warn small">
-        <strong>Your farms are not moved.</strong> There is no migration between files and SQLite: the first time you
-        switch, the game starts with a new farm. Your current farm stays on this phone and returns if you switch back.
+        <Rich key="settings.storageWarning" />
       </div>
     {/if}
     <label class="field">
-      Starting cash for new accounts
-      <input type="number" min="0" placeholder="Server default" bind:value={form.cash} />
+      {t("settings.cash")}
+      <input type="number" min="0" placeholder={t("settings.serverDefault")} bind:value={form.cash} />
     </label>
     <label class="field">
-      Starting diamonds for new accounts
-      <input type="number" min="0" placeholder="Server default" bind:value={form.diamonds} />
+      {t("settings.diamonds")}
+      <input type="number" min="0" placeholder={t("settings.serverDefault")} bind:value={form.diamonds} />
     </label>
     <label class="toggle">
       <span>
-        Kick on desync<br /><span class="small muted">
-          Disconnects the game when its farm no longer matches the server's, so you don't lose more progress
+        {t("settings.kick")}<br /><span class="small muted">
+          {t("settings.kickHint")}
         </span>
       </span>
       <input type="checkbox" bind:checked={form.kickOnDesync} />
     </label>
     {#if !form.kickOnDesync}
       <div class="notice warn small">
-        <strong>Your gameplay might not be synced on the server.</strong> After a desync the game keeps running, but
-        what you do may not be saved and can be gone the next time you connect.
+        <Rich key="settings.kickWarning" />
       </div>
     {/if}
     <label class="toggle">
-      <span>Connection captures<br /><span class="small muted">Records every session; grows without limit</span></span>
+      <span>{t("settings.captures")}<br /><span class="small muted">{t("settings.capturesHint")}</span></span>
       <input type="checkbox" bind:checked={form.captures} />
     </label>
     <details>
-      <summary>Advanced</summary>
+      <summary>{t("settings.advanced")}</summary>
       <label class="toggle">
-        <span>Development friends<br /><span class="small muted">Adds reset and resource helpers as friends</span></span>
+        <span>{t("settings.devFriends")}<br /><span class="small muted">{t("settings.devFriendsHint")}</span></span>
         <input type="checkbox" bind:checked={form.devFriends} />
       </label>
     </details>
-    <button class="primary" onclick={save}>Save</button>
+    <button class="primary" onclick={save}>{t("common.save")}</button>
   {/if}
   {#if saved}
     <div class="notice {saved.tone}">{saved.text}</div>
@@ -260,24 +273,23 @@
 </section>
 
 <section class="card">
-  <h2>Game files</h2>
+  <h2>{t("files.title")}</h2>
   {#if app.setup?.files.clientAssets}
-    <p class="small">Edit the game's tables and texts. The server sends the changed files to the game.</p>
+    <p class="small">{t("settings.filesText")}</p>
     {#if editor.dirty}
-      <p class="small"><strong>{editor.name}</strong> has unsaved changes.</p>
+      <p class="small"><Rich key="settings.filesUnsaved" params={{ name: editor.name ?? "" }} /></p>
     {/if}
-    <button onclick={onassets}>Edit game files</button>
+    <button onclick={onassets}>{t("settings.filesEdit")}</button>
   {:else}
     <p class="small">
-      To edit the game's tables and texts, the server needs a copy of the game's files, made together with its
-      resources. You need the Hay Day APK for this.
+      {t("settings.filesMissing")}
     </p>
-    <button onclick={() => redo("resources")}>Generate resources</button>
+    <button onclick={() => redo("resources")}>{t("setup.resources.button")}</button>
   {/if}
 </section>
 
 <section class="card">
-  <h2>Updates</h2>
+  <h2>{t("settings.updates")}</h2>
   {#if app.info}
     <dl class="facts">
       <dt>hd-mobile</dt>
@@ -294,7 +306,7 @@
   {#if updateCheck !== null}
     <label class="toggle update-check">
       <span>
-        Check for updates<br /><span class="small muted">Asks GitHub for a new version when the app starts</span>
+        {t("settings.updateCheck")}<br /><span class="small muted">{t("settings.updateCheckHint")}</span>
       </span>
       <input
         type="checkbox"
@@ -302,85 +314,86 @@
       />
     </label>
   {/if}
-  <button onclick={checkNow} disabled={checking || app.updating}>{checking ? "Checking…" : "Check now"}</button>
+  <button onclick={checkNow} disabled={checking || app.updating}>{checking ? t("common.checking") : t("settings.checkNow")}</button>
   {#if updateMessage}
     <div class="notice {updateMessage.tone}">{updateMessage.text}</div>
   {/if}
   {#if outdated.resources}
     <div class="notice warn">
-      The resources were made by hd-dumper {app.setup?.records.resources?.dumperVersion}; this build has
-      {app.info?.versions.dumper}.
-      <div><button class="link" onclick={() => redo("resources")}>Generate them again</button></div>
+      {t("settings.oldResources", {
+        old: app.setup?.records.resources?.dumperVersion ?? "",
+        new: app.info?.versions.dumper ?? "",
+      })}
+      <div><button class="link" onclick={() => redo("resources")}>{t("settings.oldResourcesRedo")}</button></div>
     </div>
   {/if}
   {#if outdated.patch}
     <div class="notice warn">
-      The game was patched by hd-patcher {app.setup?.records.patch?.patcherVersion}; this build has
-      {app.info?.versions.patcher}.
+      {t("settings.oldPatch", {
+        old: app.setup?.records.patch?.patcherVersion ?? "",
+        new: app.info?.versions.patcher ?? "",
+      })}
       {#if app.setup?.records.patch?.package === "com.supercell.hayday"}
-        Re-patching installs the game as a separate app, “Hay Day 1.43.150”, which starts without your current game's
-        local data. The current game stays installed.
+        {t("settings.oldPatchSeparate")}
       {:else}
-        Re-patching installs as an update and keeps your game data.
+        {t("settings.oldPatchUpdate")}
       {/if}
-      <div><button class="link" onclick={() => redo("patch")}>Patch again</button></div>
+      <div><button class="link" onclick={() => redo("patch")}>{t("settings.oldPatchRedo")}</button></div>
     </div>
   {/if}
 </section>
 
 <section class="card">
-  <h2>Backup</h2>
+  <h2>{t("backup.title")}</h2>
   <div class="notice warn small">
-    Without a backup, reinstalling this app creates a new signing key and a new server key: the game then has to be
-    uninstalled (losing its local data) and patched again, and the server starts with no accounts.
+    {t("backup.warning")}
   </div>
-  <p class="small">The backup holds the signing key and its password, the server key, the accounts and the settings.</p>
+  <p class="small">{t("backup.contents")}</p>
 
   <label class="toggle">
-    <span>Encrypt with a passphrase</span>
+    <span>{t("backup.encrypt")}</span>
     <input type="checkbox" bind:checked={encrypt} />
   </label>
   {#if encrypt}
     <label class="field">
-      Passphrase
+      {t("backup.passphrase")}
       <input type="password" autocomplete="new-password" bind:value={passphrase} />
     </label>
     <label class="field">
-      Repeat passphrase
+      {t("backup.repeat")}
       <input type="password" autocomplete="new-password" bind:value={passphrase2} />
     </label>
-    <p class="small muted">There is no way to recover a forgotten passphrase.</p>
+    <p class="small muted">{t("backup.noRecovery")}</p>
   {:else}
     <div class="notice error small">
-      The file will hold your signing key, its password and the server key in plain form. Anyone with the file can
-      sign apps as this install and read your accounts. Store it somewhere private.
+      {t("backup.plainWarning")}
     </div>
   {/if}
   {#if app.server.state === "running"}
-    <p class="small">Stop the server to export a backup.</p>
+    <p class="small">{t("backup.stopToExport")}</p>
   {/if}
   <div class="row">
-    <button class="primary" onclick={exportBackup} disabled={backupBusy || app.server.state === "running"}>Export backup</button>
-    <button onclick={pickBackup} disabled={backupBusy || importEncrypted !== null}>Import backup</button>
+    <button class="primary" onclick={exportBackup} disabled={backupBusy || app.server.state === "running"}>{t("backup.export")}</button>
+    <button onclick={pickBackup} disabled={backupBusy || importEncrypted !== null}>{t("backup.import")}</button>
   </div>
 
   {#if importEncrypted !== null}
     <div class="notice info">
       <p>
-        Importing replaces this install's signing key, server key, accounts and settings.
-        {#if app.server.state === "running"}<strong>Stop the server first.</strong>{/if}
+        {t("backup.replaces")}
+        {#if app.server.state === "running"}<strong>{t("common.stopServerFirst")}</strong>{/if}
       </p>
       {#if importEncrypted}
         <label class="field">
-          Backup passphrase
+          {t("backup.importPassphrase")}
           <input type="password" autocomplete="current-password" bind:value={importPassphrase} />
         </label>
       {/if}
       <div class="row">
         <button class="primary" onclick={importBackup} disabled={backupBusy || app.server.state === "running"}>
-          Restore
+          {t("backup.restore")}
         </button>
-        <button onclick={cancelImport} disabled={backupBusy}>Cancel</button>
+        <button onclick={cancelImport} disabled={backupBusy}>{t("common.cancel")}</button>
       </div>
     </div>
   {/if}
@@ -390,33 +403,16 @@
 </section>
 
 <section class="card about">
-  <h2>About</h2>
-  <p class="small">
-    hd-mobile patches a Hay Day APK you supply and runs a private server for it on this phone. It is for sideloading
-    only and is not on any app store.
-  </p>
-  <p class="small">
-    <strong>Not affiliated with Supercell.</strong> This project is not affiliated with, endorsed by or sponsored by
-    Supercell. Using a modified client is not compatible with the Supercell Terms of Service; do not use it with your
-    Supercell account or against Supercell's servers. "Hay Day" and "Supercell" are trademarks of their owners and are
-    named only to describe compatibility. You are responsible for using it lawfully and only with an APK you are
-    entitled to use. See LEGAL.md in the repository for the full notice.
-  </p>
+  <h2>{t("about.title")}</h2>
+  <p class="small">{t("about.text")}</p>
+  <p class="small"><Rich key="about.legal" /></p>
   <details>
-    <summary>Licences</summary>
-    <p class="small">
-      hd-mobile, hd-patcher, hd-dumper and hd-server are released under the MIT License, © 2026 Elias Wendland. The app
-      is built with Tauri, Svelte and many Rust and JavaScript libraries under their own (mostly MIT and Apache-2.0)
-      licences.
-    </p>
+    <summary>{t("about.licences")}</summary>
+    <p class="small">{t("about.licencesText")}</p>
   </details>
   <details>
-    <summary>AI usage</summary>
-    <p class="small">
-      This project was almost exclusively written by AI, including code, comments and documentation. I reviewed
-      everything, but since some people are uncomfortable with AI-written code, I'm pointing it out. Claude Opus 5.5
-      wrote the app; a human reviewed and tested it.
-    </p>
+    <summary>{t("about.ai")}</summary>
+    <p class="small">{t("about.aiText")}</p>
   </details>
 </section>
 

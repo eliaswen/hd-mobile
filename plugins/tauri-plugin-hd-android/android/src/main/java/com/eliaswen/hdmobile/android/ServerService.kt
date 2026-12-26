@@ -17,6 +17,7 @@ import androidx.core.app.NotificationCompat
  */
 class ServerService : Service() {
     companion object {
+        const val EXTRA_CHANNEL = "channel"
         const val EXTRA_TITLE = "title"
         const val EXTRA_TEXT = "text"
         private const val CHANNEL = "server"
@@ -26,9 +27,10 @@ class ServerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val channel = intent?.getStringExtra(EXTRA_CHANNEL) ?: "Server status"
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: "Server running"
         val text = intent?.getStringExtra(EXTRA_TEXT) ?: ""
-        val notification = buildNotification(title, text)
+        val notification = buildNotification(channel, title, text)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -38,11 +40,12 @@ class ServerService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun buildNotification(title: String, text: String): Notification {
+    private fun buildNotification(channel: String, title: String, text: String): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
+            // Again on every start: this also renames it after a language change.
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Server status", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL, channel, NotificationManager.IMPORTANCE_LOW)
             )
         }
         val launch = packageManager.getLaunchIntentForPackage(packageName)

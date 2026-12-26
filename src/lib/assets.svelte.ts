@@ -1,6 +1,7 @@
 // The game file editor's state. It outlives the screen, so switching tabs
 // keeps unsaved changes.
 import { api, errorText, type AssetFile } from "./api";
+import { t } from "./i18n/index.svelte";
 
 /** Lines per page: a phone's text box is slow with a whole 500 KB table. */
 const PAGE_LINES = 500;
@@ -68,7 +69,7 @@ class AssetEditor {
       if (this.name === null) return;
       this.edited = await api.saveAsset(this.name, this.pages.join("\n"));
       this.dirty = false;
-      this.message = { text: this.edited ? "Saved." : "Saved. The file is the same as the original.", tone: "ok" };
+      this.message = { text: this.edited ? t("common.saved") : t("files.savedSame"), tone: "ok" };
     });
   }
 
@@ -77,7 +78,7 @@ class AssetEditor {
       if (this.name === null) return;
       const file = await api.revertAsset(this.name);
       this.#show(file.text, file.edited);
-      this.message = { text: "The original file is back.", tone: "ok" };
+      this.message = { text: t("files.reverted"), tone: "ok" };
     });
   }
 

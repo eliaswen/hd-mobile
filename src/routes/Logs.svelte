@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { api, errorText, type LogLevel } from "../lib/api";
+  import { t } from "../lib/i18n/index.svelte";
   import { app, formatTime } from "../lib/state.svelte";
 
   const levels: LogLevel[] = ["error", "warn", "info", "debug", "trace"];
@@ -32,32 +33,33 @@
     message = null;
     try {
       const saved = await api.exportLogs();
-      if (saved) message = { text: "Log saved.", tone: "ok" };
+      if (saved) message = { text: t("log.saved"), tone: "ok" };
     } catch (e) {
       message = { text: errorText(e), tone: "error" };
     }
   }
 </script>
 
-<h1>Log</h1>
+<h1>{t("app.log")}</h1>
 
 <div class="row controls">
   <label class="grow">
-    <span class="sr">Level</span>
+    <span class="sr">{t("log.level")}</span>
     <select bind:value={minimum}>
       {#each levels as level (level)}
-        <option value={level}>{level} and above</option>
+        <option value={level}>{t("log.andAbove", { level })}</option>
       {/each}
     </select>
   </label>
-  <label class="follow"><input type="checkbox" bind:checked={follow} /> Auto-scroll</label>
-  <button onclick={exportLog}>Save</button>
+  <label class="follow"><input type="checkbox" bind:checked={follow} /> {t("log.autoScroll")}</label>
+  <button onclick={exportLog}>{t("common.save")}</button>
 </div>
 {#if message}
   <div class="notice {message.tone}">{message.text}</div>
 {/if}
 
-<div class="log card" bind:this={list} {onscroll}>
+<!-- The log is in English whatever the language. -->
+<div class="log card" dir="ltr" bind:this={list} {onscroll}>
   {#each visible as line (line.seq)}
     <div class="line {line.level}">
       <span class="time">{formatTime(line.time)}</span>
@@ -65,7 +67,7 @@
       <span class="msg">{line.message}</span>
     </div>
   {:else}
-    <p class="muted small">Nothing logged yet.</p>
+    <p class="muted small">{t("log.empty")}</p>
   {/each}
 </div>
 
@@ -107,12 +109,12 @@
   }
   .time {
     color: var(--muted);
-    margin-right: 0.35rem;
+    margin-inline-end: 0.35rem;
   }
   .level {
     font-weight: 700;
     text-transform: uppercase;
-    margin-right: 0.35rem;
+    margin-inline-end: 0.35rem;
     color: var(--muted);
   }
   .line.error .level,

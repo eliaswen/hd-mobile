@@ -12,6 +12,7 @@ import {
   type SetupView,
   type UpdateOutcome,
 } from "./api";
+import { i18n } from "./i18n/index.svelte";
 
 /** Lines the UI keeps; the Rust ring holds the same number. */
 const LOG_LIMIT = 5000;
@@ -28,7 +29,7 @@ class AppState {
   gameError = $state<string | null>(null);
   server = $state<ServerStatus>({
     state: "stopped",
-    reason: null,
+    idleMinutes: null,
     connections: null,
     lastActivity: null,
     idleStopIn: null,
@@ -83,7 +84,7 @@ class AppState {
     try {
       this.updateOutcome = await api.installUpdate();
     } catch (error) {
-      this.updateOutcome = { kind: "failed", message: errorText(error) };
+      this.updateOutcome = { kind: "failed", error: { message: null, detail: errorText(error) } };
     } finally {
       this.updating = false;
       this.progress = this.progress.filter((e) => e.task !== "update");
@@ -134,15 +135,19 @@ class AppState {
 
 export const app = new AppState();
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const formats = $derived({
+  time: new Intl.DateTimeFormat(i18n.formatTag, { timeStyle: "medium" }),
+  date: new Intl.DateTimeFormat(i18n.formatTag, { dateStyle: "medium", timeStyle: "short" }),
+  size: new Intl.NumberFormat(i18n.formatTag, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+  ago: new Intl.RelativeTimeFormat(i18n.formatTag, { style: "narrow" }),
+});
 
 export function formatTime(millis: number): string {
-  return timeFormat.format(millis);
+  return formats.time.format(millis);
 }
 
 export function formatDate(millis: number): string {
-  return dateFormat.format(millis);
+  return formats.date.format(millis);
 }
 
 export function formatBytes(n: number): string {
@@ -154,13 +159,13 @@ export function formatBytes(n: number): string {
     v /= 1024;
     u++;
   }
-  return `${v.toFixed(1)} ${units[u]}`;
+  return `${formats.size.format(v)} ${units[u]}`;
 }
 
 export function ago(millis: number, now: number): string {
   const s = Math.max(0, Math.round((now - millis) / 1000));
-  if (s < 60) return `${s}s ago`;
+  if (s < 60) return formats.ago.format(-s, "second");
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
-  return `${Math.round(m / 60)} h ago`;
+  if (m < 60) return formats.ago.format(-m, "minute");
+  return formats.ago.format(-Math.round(m / 60), "hour");
 }

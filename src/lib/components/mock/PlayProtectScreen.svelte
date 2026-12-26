@@ -3,6 +3,7 @@
   // skin (Material 3), so only the phone around it changes. Animated: tap
   // "More details", the dialog grows, then tap "Install anyway".
   import { fade, slide } from "svelte/transition";
+  import { t } from "../../i18n/index.svelte";
   import type { Skin } from "../../skin";
   import Phone from "./Phone.svelte";
   import Tap from "./Tap.svelte";
@@ -10,7 +11,7 @@
 
   let { skin }: { skin: Skin } = $props();
 
-  const t = timeline(
+  const scene = timeline(
     () =>
       [
         ["idle", 1100],
@@ -21,40 +22,40 @@
         ["fade", 450],
       ] as const,
   );
-  const expanded = $derived(t.reached("expanded"));
+  const expanded = $derived(scene.reached("expanded"));
 </script>
 
-<Phone {skin} scrim height="400px" dim={t.at === "fade"}>
-  {#if !t.reached("installing")}
+<Phone {skin} scrim height="400px" dim={scene.at === "fade"}>
+  {#if !scene.reached("installing")}
     <div class="dialog">
       <svg class="logo" viewBox="0 0 24 24" width="26" height="26">
         <path d="M12 1.6 3.6 5v6.1c0 5.3 3.6 10.2 8.4 11.4 4.8-1.2 8.4-6.1 8.4-11.4V5z" fill="#01875f" />
         <path d="M10 8.3v7.4l5.6-3.7z" fill="#fff" />
       </svg>
-      <div class="headline">Unsafe app blocked</div>
+      <div class="headline">{t("mock.blocked")}</div>
       <div class="body">
-        This app was built for an older version of Android and doesn't include the latest privacy protections
+        {t("mock.blockedText")}
       </div>
-      <div class={["details m-target", { on: t.at === "idle" || t.at === "details" }]}>
-        <span>More details</span>
+      <div class={["details m-target", { on: scene.at === "idle" || scene.at === "details" }]}>
+        <span>{t("mock.moreDetails")}</span>
         <svg viewBox="0 0 24 24" width="18" height="18" class={{ up: expanded }}
           ><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg
         >
-        {#if t.at === "details"}<Tap />{/if}
+        {#if scene.at === "details"}<Tap />{/if}
       </div>
       {#if expanded}
         <div class="extra" transition:slide={{ duration: ms(350) }}>
-          <div class={["install m-target", { on: t.reached("expanded") }]}>
-            Install anyway
-            {#if t.at === "install"}<Tap />{/if}
+          <div class={["install m-target", { on: scene.reached("expanded") }]}>
+            {t("mock.installAnyway")}
+            {#if scene.at === "install"}<Tap />{/if}
           </div>
         </div>
       {/if}
-      <div class="actions"><span class="ok">OK</span></div>
+      <div class="actions"><span class="ok">{t("mock.ok")}</span></div>
     </div>
   {:else}
     <div class="dialog installing" in:fade={{ duration: ms(250) }}>
-      <div class="headline small">Installing…</div>
+      <div class="headline small">{t("mock.installing")}</div>
       <div class="bar"><span></span></div>
     </div>
   {/if}
@@ -130,7 +131,7 @@
   }
   .headline.small {
     font-size: 1rem;
-    text-align: left;
+    text-align: start;
   }
   .bar {
     height: 4px;

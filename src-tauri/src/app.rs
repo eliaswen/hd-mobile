@@ -4,9 +4,10 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anyhow::{Result, bail};
+use anyhow::{Result, anyhow, bail};
 
 use crate::logging::{LogBuffer, LogControl};
+use crate::message::Message;
 use crate::paths::Paths;
 use crate::platform::Platform;
 use crate::server::{IdleLimit, ServerManager};
@@ -77,7 +78,7 @@ impl App {
     /// Change the settings and save them.
     pub fn update<T>(&self, change: impl FnOnce(&mut Settings) -> T) -> Result<T> {
         if let Some(error) = &self.settings_error {
-            bail!("Settings are read-only because settings.json could not be loaded: {error}");
+            return Err(anyhow!("{error}").context(Message::SettingsReadOnly));
         }
         let mut settings = match self.settings.lock() {
             Ok(settings) => settings,
@@ -115,7 +116,8 @@ impl App {
             Err(poisoned) => poisoned.into_inner(),
         };
         if let Some(running) = *busy {
-            bail!("Please wait: \"{running}\" is still running.");
+            tracing::warn!(running, task, "another task is running");
+            bail!(Message::Busy);
         }
         *busy = Some(task);
         Ok(BusyGuard(&self.busy))

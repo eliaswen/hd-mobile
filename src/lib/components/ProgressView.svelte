@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { messageText } from "../api";
+  import { t } from "../i18n/index.svelte";
   import { app, formatBytes } from "../state.svelte";
 
   let { task }: { task: string } = $props();
@@ -16,9 +18,11 @@
     {#each lines as line, i (i)}
       <div class="line">
         {#if line.kind === "step"}
-          <strong>Step {line.index} of {line.total}: {line.title}</strong>
+          <strong>{t("progress.step", { index: line.index, total: line.total, title: line.title })}</strong>
         {:else if line.kind === "done"}
           ✓ {line.text} <span class="muted">({(line.millis / 1000).toFixed(1)} s)</span>
+        {:else if line.kind === "report"}
+          {messageText(line.message)}
         {:else if line.kind === "message"}
           {line.text}
         {/if}
@@ -31,7 +35,9 @@
       </div>
       <div class="small muted mono">
         {#if task === "copy" || task === "update"}
-          {formatBytes(entry.done)}{entry.total > entry.done ? ` of ${formatBytes(entry.total)}` : ""}
+          {entry.total > entry.done
+            ? t("progress.bytes", { done: formatBytes(entry.done), total: formatBytes(entry.total) })
+            : formatBytes(entry.done)}
         {:else}
           {entry.done} / {entry.total} {entry.name}
         {/if}

@@ -7,15 +7,16 @@
   import Settings from "./routes/Settings.svelte";
   import Assets from "./routes/Assets.svelte";
   import Icon from "./lib/components/Icon.svelte";
+  import { t } from "./lib/i18n/index.svelte";
   import icon from "../assets/icon.svg";
 
   type Tab = "home" | "setup" | "logs" | "settings";
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "home", label: "Home" },
-    { id: "setup", label: "Setup" },
-    { id: "logs", label: "Log" },
-    { id: "settings", label: "Settings" },
-  ];
+  const tabs = $derived<{ id: Tab; label: string }[]>([
+    { id: "home", label: t("app.home") },
+    { id: "setup", label: t("app.setup") },
+    { id: "logs", label: t("app.log") },
+    { id: "settings", label: t("common.settings") },
+  ]);
 
   let tab = $state<Tab>("home");
   /** The game file editor, opened over the Settings tab. */
@@ -45,7 +46,7 @@
     <img class="logo" src={icon} alt="" />
     <span class="title">hd-mobile</span>
     {#if app.server.state === "running"}
-      <span class="badge ok">Server on</span>
+      <span class="badge ok">{t("app.serverOn")}</span>
     {/if}
   </header>
 
@@ -55,7 +56,7 @@
     {/if}
     {#if app.info?.settingsError}
       <div class="notice error">
-        Settings could not be loaded, so changes are not saved: {app.info.settingsError}
+        {t("app.settingsError", { error: app.info.settingsError })}
       </div>
     {/if}
     {#if tab === "home"}
@@ -72,15 +73,15 @@
   </main>
 
   <nav>
-    {#each tabs as t (t.id)}
-      <button class={{ active: tab === t.id }} onclick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}>
+    {#each tabs as item (item.id)}
+      <button class={{ active: tab === item.id }} onclick={() => go(item.id)} aria-current={tab === item.id ? "page" : undefined}>
         <span class="tab-icon">
-          <Icon name={t.id} />
-          {#if t.id === "setup" && app.setup && app.setup.step !== "done"}
-            <span class="dot" aria-label="unfinished"></span>
+          <Icon name={item.id} />
+          {#if item.id === "setup" && app.setup && app.setup.step !== "done"}
+            <span class="dot" aria-label={t("app.unfinished")}></span>
           {/if}
         </span>
-        <span class="tab-label">{t.label}</span>
+        <span class="tab-label">{item.label}</span>
       </button>
     {/each}
   </nav>
@@ -160,7 +161,7 @@
   .dot {
     position: absolute;
     top: 3px;
-    right: 14px;
+    inset-inline-end: 14px;
     width: 7px;
     height: 7px;
     border-radius: 50%;

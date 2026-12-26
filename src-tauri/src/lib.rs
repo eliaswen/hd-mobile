@@ -9,6 +9,7 @@ mod backup;
 mod commands;
 mod idle;
 mod logging;
+mod message;
 mod paths;
 mod platform;
 mod server;

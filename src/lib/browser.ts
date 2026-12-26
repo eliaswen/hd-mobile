@@ -13,7 +13,7 @@ export type BrowserFlow = "chrome" | "brave" | "samsung" | "firefox" | "other";
 
 export interface Browser {
   flow: BrowserFlow;
-  /** How to call it in the instructions. */
+  /** Empty when unknown. */
   name: string;
 }
 
@@ -31,5 +31,5 @@ const known: [RegExp, BrowserFlow, string][] = [
 export function detectBrowser(device: DeviceInfo | null | undefined): Browser {
   const pkg = device?.defaultBrowser;
   const match = pkg ? known.find(([re]) => re.test(pkg)) : undefined;
-  return match ? { flow: match[1], name: match[2] } : { flow: "other", name: "your browser" };
+  return match ? { flow: match[1], name: match[2] } : { flow: "other", name: "" };
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { editor } from "../lib/assets.svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { app, formatBytes } from "../lib/state.svelte";
 
   let { onback }: { onback: () => void } = $props();
@@ -62,40 +63,40 @@
 </script>
 
 {#if editor.name === null}
-  <button class="link" onclick={onback}>‹ Settings</button>
-  <h1>Game files</h1>
+  <button class="link" onclick={onback}>‹ {t("common.settings")}</button>
+  <h1>{t("files.title")}</h1>
   <p class="small">
-    Change the game's tables and texts. The game downloads the changed files from the server the next time it connects.
+    
+    {t("files.intro")}
   </p>
   <div class="notice warn small">
-    The server itself keeps using the original data. Texts are safe to change, but different prices, times or levels
-    put the farm out of sync with the server, which disconnects the game while “Kick on desync” is on.
+    {t("files.warning")}
   </div>
   {#if editor.message}
     <div class="notice {editor.message.tone}">{editor.message.text}</div>
   {/if}
-  <input type="text" placeholder="Filter, e.g. texts" aria-label="Filter files" bind:value={editor.filter} />
+  <input type="text" placeholder={t("files.filterHint")} aria-label={t("files.filter")} bind:value={editor.filter} />
   <ul class="files">
     {#each shown as file (file.name)}
       <li>
         <button onclick={() => editor.open(file.name)} disabled={editor.busy}>
           <span class="mono grow">{file.name}</span>
-          {#if file.edited}<span class="badge ok">Edited</span>{/if}
+          {#if file.edited}<span class="badge ok">{t("files.edited")}</span>{/if}
           <span class="small muted">{formatBytes(file.size)}</span>
         </button>
       </li>
     {:else}
-      {#if !editor.busy && !editor.message}<li class="small muted">No matching files.</li>{/if}
+      {#if !editor.busy && !editor.message}<li class="small muted">{t("files.none")}</li>{/if}
     {/each}
   </ul>
 {:else}
-  <button class="link" onclick={close} disabled={editor.busy}>‹ Game files</button>
+  <button class="link" onclick={close} disabled={editor.busy}>‹ {t("files.title")}</button>
   <h1 class="mono">{editor.name}</h1>
   <form class="row" onsubmit={find}>
-    <input class="grow" type="text" placeholder="Find" aria-label="Find in file" bind:value={query} oninput={() => (notFound = false)} />
-    <button type="submit" disabled={query === ""}>Next</button>
+    <input class="grow" type="text" placeholder={t("files.find")} aria-label={t("files.findInFile")} bind:value={query} oninput={() => (notFound = false)} />
+    <button type="submit" disabled={query === ""}>{t("files.next")}</button>
   </form>
-  {#if notFound}<p class="small muted">Not found.</p>{/if}
+  {#if notFound}<p class="small muted">{t("files.notFound")}</p>{/if}
   <textarea
     bind:this={box}
     bind:value={editor.pages[editor.page]}
@@ -105,35 +106,36 @@
     spellcheck="false"
     autocapitalize="off"
     autocomplete="off"
-    aria-label="File contents"
+    aria-label={t("files.contents")}
+    dir="ltr"
   ></textarea>
   <div class="row pager">
-    <button onclick={() => turn(-1)} disabled={editor.page === 0} aria-label="Previous page">‹</button>
+    <button onclick={() => turn(-1)} disabled={editor.page === 0} aria-label={t("files.previousPage")}>‹</button>
     <span class="small muted grow">
-      Page {editor.page + 1} of {editor.pages.length} · from line {editor.firstLine}
+      {t("files.page", { page: editor.page + 1, pages: editor.pages.length, line: editor.firstLine })}
     </span>
-    <button onclick={() => turn(1)} disabled={editor.page >= editor.pages.length - 1} aria-label="Next page">›</button>
+    <button onclick={() => turn(1)} disabled={editor.page >= editor.pages.length - 1} aria-label={t("files.nextPage")}>›</button>
   </div>
   {#if editor.message}
     <div class="notice {editor.message.tone}">
       {editor.message.text}
-      {#if editor.message.tone === "ok" && app.server.state === "running"}Restart the server to apply it.{/if}
+      {#if editor.message.tone === "ok" && app.server.state === "running"}{t("files.restart")}{/if}
     </div>
   {/if}
   {#if confirming}
     <div class="notice warn">
-      <p>{confirming === "close" ? "Discard the unsaved changes?" : "Replace your version with the original file?"}</p>
+      <p>{confirming === "close" ? t("files.discardQuestion") : t("files.revertQuestion")}</p>
       <div class="row">
         <button class="danger" onclick={confirming === "close" ? close : revert}>
-          {confirming === "close" ? "Discard" : "Restore original"}
+          {confirming === "close" ? t("files.discard") : t("files.revert")}
         </button>
-        <button onclick={() => (confirming = null)}>Cancel</button>
+        <button onclick={() => (confirming = null)}>{t("common.cancel")}</button>
       </div>
     </div>
   {:else}
     <div class="row">
-      <button class="primary" onclick={() => editor.save()} disabled={editor.busy || !editor.dirty}>Save</button>
-      <button onclick={revert} disabled={editor.busy || !editor.edited}>Restore original</button>
+      <button class="primary" onclick={() => editor.save()} disabled={editor.busy || !editor.dirty}>{t("common.save")}</button>
+      <button onclick={revert} disabled={editor.busy || !editor.edited}>{t("files.revert")}</button>
     </div>
   {/if}
 {/if}
@@ -152,7 +154,7 @@
     margin-bottom: 0.4rem;
     background: var(--surface);
     font-weight: 400;
-    text-align: left;
+    text-align: start;
   }
   form input {
     width: auto;

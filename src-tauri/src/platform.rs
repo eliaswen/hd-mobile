@@ -27,7 +27,8 @@ pub trait Platform: Send + Sync + 'static {
     fn install_status(&self, session: i32) -> Result<InstallStatus>;
     fn request_uninstall(&self, package: &str) -> Result<()>;
     /// Start the foreground service, or update its notification text.
-    fn start_service(&self, title: &str, text: &str) -> Result<()>;
+    /// `channel` names the notification's category in Android's settings.
+    fn start_service(&self, channel: &str, title: &str, text: &str) -> Result<()>;
     fn stop_service(&self) -> Result<()>;
     fn request_notification_permission(&self) -> Result<()>;
     /// Open `package`'s launcher activity.
@@ -37,7 +38,7 @@ pub trait Platform: Send + Sync + 'static {
 }
 
 #[cfg(not(target_os = "android"))]
-pub const ANDROID_ONLY: &str = "This only works on Android.";
+use crate::message::Message::AndroidOnly;
 
 /// Desktop builds (`tauri dev` for UI work): some calls are reproduced, others return clean errors.
 #[cfg(not(target_os = "android"))]
@@ -52,7 +53,7 @@ impl Platform for Desktop {
         false
     }
     fn supported_abis(&self) -> Result<Vec<String>> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn device_info(&self) -> Result<DeviceInfo> {
         Ok(DeviceInfo {
@@ -64,37 +65,37 @@ impl Platform for Desktop {
         })
     }
     fn package_info(&self, _: &str) -> Result<PackageInfo> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn can_install_packages(&self) -> Result<bool> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn open_install_permission_settings(&self) -> Result<()> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn begin_install(&self, _: &Path) -> Result<i32> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn install_status(&self, _: i32) -> Result<InstallStatus> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn request_uninstall(&self, _: &str) -> Result<()> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
-    fn start_service(&self, _: &str, _: &str) -> Result<()> {
-        bail!(ANDROID_ONLY)
+    fn start_service(&self, _: &str, _: &str, _: &str) -> Result<()> {
+        bail!(AndroidOnly)
     }
     fn stop_service(&self) -> Result<()> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn request_notification_permission(&self) -> Result<()> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn launch_app(&self, _: &str) -> Result<()> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
     fn open_url(&self, _: &str) -> Result<()> {
-        bail!(ANDROID_ONLY)
+        bail!(AndroidOnly)
     }
 }
 
@@ -217,9 +218,9 @@ mod android {
                 .request_uninstall(package)
                 .map_err(err("opening the uninstall dialog"))
         }
-        fn start_service(&self, title: &str, text: &str) -> Result<()> {
+        fn start_service(&self, channel: &str, title: &str, text: &str) -> Result<()> {
             self.plugin()
-                .start_service(title, text)
+                .start_service(channel, title, text)
                 .map_err(err("starting the foreground service"))
         }
         fn stop_service(&self) -> Result<()> {
@@ -313,7 +314,7 @@ pub mod mock {
             self.call(format!("request_uninstall {package}"));
             Ok(())
         }
-        fn start_service(&self, _: &str, text: &str) -> Result<()> {
+        fn start_service(&self, _: &str, _: &str, text: &str) -> Result<()> {
             self.call(format!("start_service {text}"));
             Ok(())
         }
