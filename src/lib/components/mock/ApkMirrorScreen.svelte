@@ -406,6 +406,8 @@
     inset: 0;
     z-index: 5;
     display: grid;
+    /* Not as wide as the file name, which is cut off instead. */
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     padding: 0.7rem;
     background: rgb(0 0 0 / 45%);
