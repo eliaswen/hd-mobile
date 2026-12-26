@@ -34,7 +34,7 @@ pub enum Progress {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ProgressEvent {
-    /// `copy`, `resources`, `patch` or `install`.
+    /// `copy`, `resources`, `patch`, `install` or `update`.
     pub task: &'static str,
     #[serde(flatten)]
     pub progress: Progress,
@@ -71,7 +71,7 @@ impl Forward {
         self.send(Progress::Message { text: text.into() })
     }
 
-    fn entry(&mut self, done: usize, total: usize, name: &str) {
+    pub fn entry(&mut self, done: usize, total: usize, name: &str) {
         let now = Instant::now();
         if done < total
             && self

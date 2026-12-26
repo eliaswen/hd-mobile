@@ -80,6 +80,11 @@ impl Paths {
         self.cache.join("patched.apk")
     }
 
+    /// A downloaded update of hd-mobile itself. See `update`.
+    pub fn update_apk(&self) -> PathBuf {
+        self.cache.join("update.apk")
+    }
+
     /// A backup picked for import, waiting for its passphrase.
     pub fn pending_import(&self) -> PathBuf {
         self.cache.join("import.backup")

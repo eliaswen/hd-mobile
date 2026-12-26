@@ -12,6 +12,7 @@ use crate::platform::Platform;
 use crate::server::{IdleLimit, ServerManager};
 use crate::settings::Settings;
 use crate::setup::Files;
+use crate::update::Release;
 
 pub struct App {
     pub paths: Paths,
@@ -25,7 +26,10 @@ pub struct App {
     pub log_control: LogControl,
     /// The setup task running now, if any.
     busy: Mutex<Option<&'static str>>,
+    /// Stops the running install, or the download of an update.
     pub install_cancel: Arc<AtomicBool>,
+    /// The newer release found by the last update check.
+    pub update: Mutex<Option<Release>>,
 }
 
 /// Releases the busy flag when dropped.
@@ -59,6 +63,7 @@ impl App {
             log_control,
             busy: Mutex::new(None),
             install_cancel: Arc::new(AtomicBool::new(false)),
+            update: Mutex::new(None),
         }
     }
 

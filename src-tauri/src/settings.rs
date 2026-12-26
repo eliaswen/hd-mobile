@@ -29,6 +29,7 @@ pub struct Settings {
     pub version: u32,
     pub server: ServerSettings,
     pub setup: SetupRecords,
+    pub updates: UpdateSettings,
 }
 
 impl Default for Settings {
@@ -37,7 +38,21 @@ impl Default for Settings {
             version: CURRENT_VERSION,
             server: ServerSettings::default(),
             setup: SetupRecords::default(),
+            updates: UpdateSettings::default(),
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct UpdateSettings {
+    /// Ask GitHub for a newer hd-mobile whenever the app starts.
+    pub check: bool,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self { check: true }
     }
 }
 
@@ -240,6 +255,7 @@ mod tests {
         assert_eq!(parsed.server.storage, Storage::File);
         assert!(parsed.server.kick_on_desync);
         assert_eq!(parsed.setup, SetupRecords::default());
+        assert!(parsed.updates.check);
     }
 
     #[test]
@@ -318,6 +334,7 @@ mod tests {
         assert_eq!(Settings::load(&path).unwrap(), Settings::default());
         let mut settings = Settings::default();
         settings.server.cash = Some(1000);
+        settings.updates.check = false;
         settings.save(&path).unwrap();
         assert_eq!(Settings::load(&path).unwrap(), settings);
         assert!(!path.with_extension("tmp").exists());

@@ -19,7 +19,10 @@ use crate::logging::LogLine;
 use crate::server::ServerStatus;
 use crate::settings::ServerSettings;
 use crate::setup::{ApkVerdict, Files, GameStatus, Outdated, PatchRecord, ResourcesRecord, SetupRecords, Step};
-use crate::steps::{self, DUMPER_VERSION, Forward, InstallOutcome, PATCHER_VERSION, SERVER_VERSION, Sink};
+use crate::steps::{
+    self, DUMPER_VERSION, Forward, InstallOutcome, PATCHER_VERSION, SERVER_VERSION, SessionEnd, Sink,
+};
+use crate::update::{self, Release, UpdateOutcome};
 
 type CmdResult<T> = std::result::Result<T, String>;
 
@@ -426,6 +429,94 @@ pub fn update_settings(state: State<'_, App>, server: ServerSettings) -> CmdResu
     state.log_control.set_level(level);
     tracing::info!(?server, "settings saved");
     Ok(server)
+}
+
+/// Whether the app looks for updates when it starts.
+#[tauri::command]
+pub fn get_update_check(state: State<'_, App>) -> bool {
+    state.settings().updates.check
+}
+
+#[tauri::command]
+pub fn set_update_check(state: State<'_, App>, enabled: bool) -> CmdResult<()> {
+    state
+        .update(|s| s.updates.check = enabled)
+        .map_err(|e| fail("settings", e))?;
+    tracing::info!(enabled, "update checks");
+    Ok(())
+}
+
+/// Look for a newer release. An `automatic` check does nothing when the user
+/// turned checks off, or when that setting could not be loaded.
+#[tauri::command]
+pub async fn check_update(state: State<'_, App>, automatic: bool) -> CmdResult<Option<Release>> {
+    if automatic && (state.settings_error.is_some() || !state.settings().updates.check) {
+        return Ok(None);
+    }
+    let found = blocking(update::check).await.map_err(|e| fail("update check", e))?;
+    match &found {
+        Some(release) => tracing::info!(version = %release.version, "an update is available"),
+        None => tracing::info!("hd-mobile is up to date"),
+    }
+    match state.update.lock() {
+        Ok(mut update) => update.clone_from(&found),
+        Err(poisoned) => poisoned.into_inner().clone_from(&found),
+    }
+    Ok(found)
+}
+
+/// Download the release found by [`check_update`] and hand it to Android's
+/// installer, which closes this app to replace it.
+#[tauri::command]
+pub async fn install_update<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<UpdateOutcome> {
+    let _busy = state.begin("Update").map_err(|e| fail("update", e))?;
+    let apk = match state.update.lock() {
+        Ok(update) => update.clone(),
+        Err(poisoned) => poisoned.into_inner().clone(),
+    }
+    .and_then(|release| release.apk)
+    .ok_or_else(|| fail("update", anyhow!("There is no update to install. Check for updates again.")))?;
+    let server_stopped = async || {
+        if state.server.is_running().await {
+            return Err(fail("update", anyhow!("Stop the server first: the update closes the app.")));
+        }
+        Ok(())
+    };
+    server_stopped().await?;
+    // Asked before the download, so it is not wasted.
+    if !state.platform.can_install_packages().map_err(|e| fail("install permission", e))? {
+        return Ok(UpdateOutcome::NeedsPermission);
+    }
+    let cancel = Arc::clone(&state.install_cancel);
+    cancel.store(false, Ordering::SeqCst);
+
+    let paths = state.paths.clone();
+    let sink = progress_sink(&app);
+    let download_cancel = Arc::clone(&cancel);
+    let downloaded = blocking(move || {
+        update::download(&paths, &apk, &download_cancel, &mut Forward::new("update", sink))
+    })
+    .await
+    .map_err(|e| fail("download update", e))?;
+    if !downloaded {
+        return Ok(UpdateOutcome::Cancelled);
+    }
+    // It may have been started during the download.
+    server_stopped().await?;
+
+    let platform = Arc::clone(&state.platform);
+    let file = state.paths.update_apk();
+    let end = blocking(move || steps::run_session(&*platform, &file, &cancel, Duration::from_millis(500)))
+        .await
+        .map_err(|e| fail("install update", e))?;
+    tracing::info!(?end, "update");
+    Ok(match end {
+        SessionEnd::Installed => UpdateOutcome::Installed,
+        SessionEnd::Cancelled => UpdateOutcome::Cancelled,
+        SessionEnd::Failed(message) => UpdateOutcome::Failed {
+            message: format!("Android could not install the update: {message}"),
+        },
+    })
 }
 
 /// The game files the editor can open.

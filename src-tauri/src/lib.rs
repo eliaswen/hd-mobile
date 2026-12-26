@@ -16,6 +16,7 @@ mod settings;
 mod setup;
 mod signing;
 mod steps;
+mod update;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -48,6 +49,7 @@ pub fn run() {
             #[cfg(not(target_os = "android"))]
             let platform: Arc<dyn Platform> = Arc::new(platform::Desktop);
 
+            update::clean(&paths);
             let state = App::new(paths, platform, Arc::clone(&logs), log_control);
             forward_events(handle, &state);
             app.manage(state);
@@ -74,6 +76,10 @@ pub fn run() {
             commands::server_status,
             commands::get_settings,
             commands::update_settings,
+            commands::get_update_check,
+            commands::set_update_check,
+            commands::check_update,
+            commands::install_update,
             commands::list_assets,
             commands::read_asset,
             commands::save_asset,
