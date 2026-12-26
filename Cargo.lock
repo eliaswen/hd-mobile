@@ -2057,8 +2057,8 @@ dependencies = [
 
 [[package]]
 name = "hd-server"
-version = "0.4.1"
-source = "git+https://github.com/eliaswen/hd-server?tag=0.4.1#124456b179141dfc7e15e3314c3596913b0c7a29"
+version = "0.4.2"
+source = "git+https://github.com/eliaswen/hd-server?tag=0.4.2#cc6e4b2b6559e2a122f655d1ddd983d6dcf0f2bd"
 dependencies = [
  "anyhow",
  "blake2",
