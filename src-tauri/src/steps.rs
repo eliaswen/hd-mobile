@@ -294,6 +294,44 @@ pub enum InstallOutcome {
     Failed { message: String },
 }
 
+/// How a `PackageInstaller` session ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SessionEnd {
+    Installed,
+    Cancelled,
+    Failed(String),
+}
+
+/// Hand `apk` to the system installer and poll the result every `poll` until
+/// there is one or `cancel` is set.
+pub fn run_session(platform: &dyn Platform, apk: &Path, cancel: &AtomicBool, poll: Duration) -> Result<SessionEnd> {
+    let session = platform.begin_install(apk)?;
+    tracing::info!(session, "install session committed");
+    // The user may take a while on the confirmation screen.
+    let deadline = Instant::now() + Duration::from_secs(30 * 60);
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            tracing::info!(session, "stopped waiting for the installer");
+            return Ok(SessionEnd::Cancelled);
+        }
+        let status = platform.install_status(session)?;
+        match status.state.as_str() {
+            "pending" => {}
+            "success" => return Ok(SessionEnd::Installed),
+            "aborted" => return Ok(SessionEnd::Cancelled),
+            _ => {
+                let message = status.message.unwrap_or_else(|| "unknown error".into());
+                tracing::error!(session, %message, "install failed");
+                return Ok(SessionEnd::Failed(message));
+            }
+        }
+        if Instant::now() > deadline {
+            return Ok(SessionEnd::Cancelled);
+        }
+        std::thread::sleep(poll);
+    }
+}
+
 /// Install the patched APK through `PackageInstaller`, polling the result
 /// every `poll` until the system reports one or `cancel` is set.
 pub fn install(
@@ -319,32 +357,14 @@ pub fn install(
         return Ok(InstallOutcome::NeedsPermission);
     }
     cancel.store(false, Ordering::SeqCst);
-    let session = platform.begin_install(&apk)?;
-    tracing::info!(session, "install session committed");
-    // The user may take a while on the confirmation screen.
-    let deadline = Instant::now() + Duration::from_secs(30 * 60);
-    loop {
-        if cancel.load(Ordering::SeqCst) {
-            tracing::info!(session, "stopped waiting for the installer");
-            return Ok(InstallOutcome::Cancelled);
+    match run_session(platform, &apk, cancel, poll)? {
+        SessionEnd::Installed => {}
+        SessionEnd::Cancelled => return Ok(InstallOutcome::Cancelled),
+        SessionEnd::Failed(message) => {
+            return Ok(InstallOutcome::Failed {
+                message: format!("Android could not install the game: {message}"),
+            });
         }
-        let status = platform.install_status(session)?;
-        match status.state.as_str() {
-            "pending" => {}
-            "success" => break,
-            "aborted" => return Ok(InstallOutcome::Cancelled),
-            _ => {
-                let message = status.message.unwrap_or_else(|| "unknown error".into());
-                tracing::error!(session, %message, "install failed");
-                return Ok(InstallOutcome::Failed {
-                    message: format!("Android could not install the game: {message}"),
-                });
-            }
-        }
-        if Instant::now() > deadline {
-            return Ok(InstallOutcome::Cancelled);
-        }
-        std::thread::sleep(poll);
     }
     if game_status(platform, package, Some(own_certificate))? != GameStatus::Patched {
         return Ok(InstallOutcome::Failed {
