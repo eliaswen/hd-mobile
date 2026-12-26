@@ -231,7 +231,8 @@ with AI-written code, I'm pointing it out.
 
 ### Details
 
-- Claude Opus 5.5: the app, the Kotlin plugin, tests and documentation
+- AI: helped with the app, the Kotlin plugin, tests, documentation and
+  translations
 - Human: specification, review and testing
 
 ## License

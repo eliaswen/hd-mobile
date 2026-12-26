@@ -212,7 +212,7 @@ const messages: Messages = {
   "about.licences": "授權條款",
   "about.licencesText": "hd-mobile、hd-patcher、hd-dumper 與 hd-server 以 MIT License 釋出，© 2026 Elias Wendland。本應用程式以 Tauri、Svelte 以及許多 Rust 與 JavaScript 程式庫建構，這些程式庫各自依其授權條款（多數為 MIT 與 Apache-2.0）釋出。",
   "about.ai": "AI 的使用",
-  "about.aiText": "本專案幾乎完全由 AI 撰寫，包括程式碼、註解和文件。我已審閱所有內容，但因為有些人不樂見 AI 撰寫的程式碼，我特此說明。Claude Opus 5.5 撰寫了本應用程式；由人工審閱並測試。",
+  "about.aiText": "本專案幾乎完全由 AI 撰寫，包括程式碼、註解和文件。我已審閱所有內容，但因為有些人不樂見 AI 撰寫的程式碼，我特此說明。AI 協助撰寫了本應用程式；由人工審閱並測試。",
 
   // The game file editor
   "files.title": "遊戲檔案",

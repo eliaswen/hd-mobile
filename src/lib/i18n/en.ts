@@ -215,7 +215,7 @@ const en = {
   "about.licences": "Licences",
   "about.licencesText": "hd-mobile, hd-patcher, hd-dumper and hd-server are released under the MIT License, © 2026 Elias Wendland. The app is built with Tauri, Svelte and many Rust and JavaScript libraries under their own (mostly MIT and Apache-2.0) licences.",
   "about.ai": "AI usage",
-  "about.aiText": "This project was almost exclusively written by AI, including code, comments and documentation. I reviewed everything, but since some people are uncomfortable with AI-written code, I'm pointing it out. Claude Opus 5.5 wrote the app; a human reviewed and tested it.",
+  "about.aiText": "This project was almost exclusively written by AI, including code, comments and documentation. I reviewed everything, but since some people are uncomfortable with AI-written code, I'm pointing it out. AI helped write the app; a human reviewed and tested it.",
 
   // The game file editor
   "files.title": "Game files",

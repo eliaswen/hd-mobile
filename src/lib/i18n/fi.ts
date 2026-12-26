@@ -212,7 +212,7 @@ const messages: Messages = {
   "about.licences": "Lisenssit",
   "about.licencesText": "hd-mobile, hd-patcher, hd-dumper ja hd-server on julkaistu MIT License -lisenssillä, © 2026 Elias Wendland. Sovellus on rakennettu Tauriin, Svelteen ja moniin Rust- ja JavaScript-kirjastoihin, joilla on omat lisenssinsä (enimmäkseen MIT ja Apache-2.0).",
   "about.ai": "Tekoälyn käyttö",
-  "about.aiText": "Tämän projektin on lähes kokonaan kirjoittanut tekoäly, mukaan lukien koodi, kommentit ja dokumentaatio. Olen käynyt kaiken läpi, mutta koska osa ihmisistä ei halua tekoälyn kirjoittamaa koodia, mainitsen sen. Claude Opus 5.5 kirjoitti sovelluksen; ihminen tarkisti ja testasi sen.",
+  "about.aiText": "Tämän projektin on lähes kokonaan kirjoittanut tekoäly, mukaan lukien koodi, kommentit ja dokumentaatio. Olen käynyt kaiken läpi, mutta koska osa ihmisistä ei halua tekoälyn kirjoittamaa koodia, mainitsen sen. Tekoäly auttoi sovelluksen kirjoittamisessa; ihminen tarkisti ja testasi sen.",
 
   // The game file editor
   "files.title": "Pelitiedostot",

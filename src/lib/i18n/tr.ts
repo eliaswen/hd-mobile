@@ -212,7 +212,7 @@ const messages: Messages = {
   "about.licences": "Lisanslar",
   "about.licencesText": "hd-mobile, hd-patcher, hd-dumper ve hd-server, MIT License altında yayımlanır, © 2026 Elias Wendland. Uygulama Tauri, Svelte ve birçok Rust ve JavaScript kütüphanesiyle geliştirilmiştir; bunların kendi lisansları vardır (çoğunlukla MIT ve Apache-2.0).",
   "about.ai": "Yapay zeka kullanımı",
-  "about.aiText": "Bu proje, kod, yorumlar ve belgeler dahil neredeyse tamamen yapay zeka tarafından yazıldı. Her şeyi inceledim; ancak bazı insanlar yapay zekânın yazdığı kodu rahatsız edici bulduğu için bunu belirtiyorum. Uygulamayı Claude Opus 5.5 yazdı; bir insan inceledi ve test etti.",
+  "about.aiText": "Bu proje, kod, yorumlar ve belgeler dahil neredeyse tamamen yapay zeka tarafından yazıldı. Her şeyi inceledim; ancak bazı insanlar yapay zekânın yazdığı kodu rahatsız edici bulduğu için bunu belirtiyorum. Uygulamanın yazılmasına yapay zekâ yardımcı oldu; bir insan inceledi ve test etti.",
 
   // The game file editor
   "files.title": "Oyun dosyaları",

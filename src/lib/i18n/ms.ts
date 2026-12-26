@@ -212,7 +212,7 @@ const messages: Messages = {
   "about.licences": "Lesen",
   "about.licencesText": "hd-mobile, hd-patcher, hd-dumper dan hd-server dikeluarkan di bawah MIT License, © 2026 Elias Wendland. Apl ini dibina dengan Tauri, Svelte dan banyak pustaka Rust dan JavaScript di bawah lesen masing-masing (kebanyakannya MIT dan Apache-2.0).",
   "about.ai": "Penggunaan AI",
-  "about.aiText": "Projek ini hampir keseluruhannya ditulis oleh AI, termasuk kod, ulasan dan dokumentasi. Saya telah menyemak semuanya, tetapi kerana sesetengah orang tidak selesa dengan kod yang ditulis AI, saya nyatakannya di sini. Claude Opus 5.5 menulis apl ini; seorang manusia menyemak dan mengujinya.",
+  "about.aiText": "Projek ini hampir keseluruhannya ditulis oleh AI, termasuk kod, ulasan dan dokumentasi. Saya telah menyemak semuanya, tetapi kerana sesetengah orang tidak selesa dengan kod yang ditulis AI, saya nyatakannya di sini. AI membantu menulis apl ini; seorang manusia menyemak dan mengujinya.",
 
   // The game file editor
   "files.title": "Fail permainan",

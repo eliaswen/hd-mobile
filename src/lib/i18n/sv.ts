@@ -212,7 +212,7 @@ const messages: Messages = {
   "about.licences": "Licenser",
   "about.licencesText": "hd-mobile, hd-patcher, hd-dumper och hd-server släpps under MIT License, © 2026 Elias Wendland. Appen är byggd med Tauri, Svelte och många Rust- och JavaScript-bibliotek under sina egna licenser (oftast MIT och Apache-2.0).",
   "about.ai": "Användning av AI",
-  "about.aiText": "Det här projektet har nästan uteslutande skrivits av AI, inklusive kod, kommentarer och dokumentation. Jag har granskat allt, men eftersom vissa känner sig obekväma med AI-skriven kod påpekar jag det. Claude Opus 5.5 skrev appen; en människa granskade och testade den.",
+  "about.aiText": "Det här projektet har nästan uteslutande skrivits av AI, inklusive kod, kommentarer och dokumentation. Jag har granskat allt, men eftersom vissa känner sig obekväma med AI-skriven kod påpekar jag det. AI hjälpte till att skriva appen; en människa granskade och testade den.",
 
   // The game file editor
   "files.title": "Spelfiler",
