@@ -20,7 +20,8 @@ it.
       Hay Day 1.43.150 (build 1598) with a game library for one of this
       device's ABIs. Split APKs (`.apks`, `.xapk`) are not supported.
    2. *Generate resources*: [hd-dumper](https://github.com/eliaswen/hd-dumper)
-      extracts the server's data tables from the APK.
+      extracts the server's data tables and the game's own files (about
+      110 MB) from the APK.
    3. *Patch*: [hd-patcher](https://github.com/eliaswen/hd-patcher) points
       the game at `127.0.0.1`, embeds the server's key, renames the app to
       *Hay Day 1.43.150* (`com.supercell.hayday.v1_43_150`) and signs the APK
@@ -39,7 +40,8 @@ it.
    *Open Hay Day on Play* (Settings) the game opens as soon as the server is up.
 3. **Log**: the app's and the server's log, with a level filter and export.
 4. **Settings**: idle auto-stop, captures, log level, farm storage (JSON files
-   or SQLite), starting cash and diamonds for new accounts, development friends;
+   or SQLite), starting cash and diamonds for new accounts, kick on
+   desync (on by default), development friends; the game file editor;
    tool versions and re-running outdated steps; backup and restore; legal notice and licences.
 
 ## Install
@@ -85,6 +87,11 @@ Everything runs in one Android process:
   the server's public key, and the local-range filter disabled. The arm64
   client always uses port 9339, so both ports are fixed; if another app
   holds one of them, the server does not start and says so.
+- **The game's files come from the server.** hd-server serves the files dumped
+  from the APK as its managed content updates, with the edits made under
+  Settings → Game files (CSV and JSON) on top. The game downloads what changed
+  when it connects. Edits live in `files/server/asset-edits/`; the originals in
+  `files/server/client-assets/` stay unchanged, so a file can be restored.
 - **Storage** is app-private: `files/server/` holds the server's resources,
   accounts and key; `files/signing.p12` the signing keystore, whose random
   password is in `files/signing.password`; `files/settings.json` the settings
@@ -98,6 +105,11 @@ Everything runs in one Android process:
 - Farms are not moved between the two storage kinds. SQLite performs better on
   cheaper phones with slow storage, but switching starts with a new farm; the
   old one is kept and returns when you switch back.
+- Edited game files only change the game. The server replays the farm with the
+  original tables, so changed prices, times or levels cause a desync. Edits are
+  not part of a backup.
+- Five high-resolution textures that the game downloads on demand
+  (`sc/*_highres_tex.sc`) are not in the APK, so the server cannot provide them.
 - Only Hay Day 1.43.150 (build 1598), single APKs. Patching: arm64-v8a, x86
   and, experimentally, armeabi-v7a.
 - The server is [experimental](https://github.com/eliaswen/hd-server#readme);
