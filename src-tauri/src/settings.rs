@@ -92,6 +92,8 @@ pub struct ServerSettings {
     pub diamonds: Option<u32>,
     /// Expose the server's development friends (reset/resources helpers).
     pub dev_friends: bool,
+    /// Disconnect the game when its farm no longer matches the server's.
+    pub kick_on_desync: bool,
     /// Open Hay Day once the server has started from the Play button.
     pub launch_game: bool,
 }
@@ -106,6 +108,7 @@ impl Default for ServerSettings {
             cash: None,
             diamonds: None,
             dev_friends: false,
+            kick_on_desync: true,
             launch_game: false,
         }
     }
@@ -235,6 +238,7 @@ mod tests {
         assert_eq!(parsed.server.log_level, LogLevel::Info);
         assert_eq!(parsed.server.idle_stop_minutes, None);
         assert_eq!(parsed.server.storage, Storage::File);
+        assert!(parsed.server.kick_on_desync);
         assert_eq!(parsed.setup, SetupRecords::default());
     }
 

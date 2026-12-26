@@ -196,6 +196,20 @@
       <input type="number" min="0" placeholder="Server default" bind:value={form.diamonds} />
     </label>
     <label class="toggle">
+      <span>
+        Kick on desync<br /><span class="small muted">
+          Disconnects the game when its farm no longer matches the server's, so you don't lose more progress
+        </span>
+      </span>
+      <input type="checkbox" bind:checked={form.kickOnDesync} />
+    </label>
+    {#if !form.kickOnDesync}
+      <div class="notice warn small">
+        <strong>Your gameplay might not be synced on the server.</strong> After a desync the game keeps running, but
+        what you do may not be saved and can be gone the next time you connect.
+      </div>
+    {/if}
+    <label class="toggle">
       <span>Connection captures<br /><span class="small muted">Records every session; grows without limit</span></span>
       <input type="checkbox" bind:checked={form.captures} />
     </label>

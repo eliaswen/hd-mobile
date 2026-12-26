@@ -221,6 +221,7 @@ label.toggle {
   font-size: 0.925rem;
 }
 label.toggle input {
+  flex-shrink: 0;
   width: 1.3rem;
   height: 1.3rem;
   accent-color: var(--accent);

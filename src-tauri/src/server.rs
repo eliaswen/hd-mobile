@@ -316,6 +316,7 @@ pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Op
     options.cash = settings.cash;
     options.diamonds = settings.diamonds;
     options.dev_friends = settings.dev_friends;
+    options.eject_on_checksum_mismatch = settings.kick_on_desync;
     options.log_level = Some(settings.log_level.as_str().into());
     options
 }
@@ -389,6 +390,9 @@ mod tests {
         assert!(options.no_dump);
         assert_eq!(options.cash, Some(500));
         assert!(options.dev_friends);
+        assert!(options.eject_on_checksum_mismatch);
+        let lenient = ServerSettings { kick_on_desync: false, ..Default::default() };
+        assert!(!server_options(&paths, &lenient).eject_on_checksum_mismatch);
         assert!(options.resources_dir.starts_with("/files/server"));
         assert!(options.key_file.starts_with("/files/server"));
         assert!(!server_options(&paths, &ServerSettings { captures: true, ..Default::default() }).no_dump);

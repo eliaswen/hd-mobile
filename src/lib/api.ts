@@ -96,6 +96,7 @@ export interface ServerSettings {
   cash: number | null;
   diamonds: number | null;
   devFriends: boolean;
+  kickOnDesync: boolean;
   launchGame: boolean;
 }
 
