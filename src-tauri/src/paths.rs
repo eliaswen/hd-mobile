@@ -33,6 +33,16 @@ impl Paths {
         self.server_options().resources_dir
     }
 
+    /// The game's original files, dumped from the APK. See `assets`.
+    pub fn client_assets_dir(&self) -> PathBuf {
+        self.server_dir().join("client-assets")
+    }
+
+    /// The user's edited copies of files in [`Self::client_assets_dir`].
+    pub fn asset_edits_dir(&self) -> PathBuf {
+        self.server_dir().join("asset-edits")
+    }
+
     pub fn server_key(&self) -> PathBuf {
         self.server_options().key_file
     }

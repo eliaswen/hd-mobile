@@ -304,7 +304,8 @@
       {/if}
     {:else if s === "resources"}
       {#if st === "current"}
-        <p class="small">Reads the game's data tables out of the APK for the server. This takes a minute.</p>
+        <p class="small">Copies the game's files out of the APK (about 110 MB) and makes the server's data tables from them. This takes a
+          minute.</p>
         {#if setup?.serverRunning}
           <div class="notice warn small">Stop the server first.</div>
         {/if}

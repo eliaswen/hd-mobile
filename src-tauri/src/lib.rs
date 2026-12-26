@@ -4,6 +4,7 @@
 //! that have no Rust route (see `platform`).
 
 mod app;
+mod assets;
 mod backup;
 mod commands;
 mod idle;

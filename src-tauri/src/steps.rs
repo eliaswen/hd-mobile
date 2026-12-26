@@ -2,7 +2,7 @@
 //! run them in `spawn_blocking` and forward [`ProgressEvent`]s to the UI.
 
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -178,18 +178,42 @@ pub fn picked_record(file_name: String, size: u64, verdict: &ApkVerdict) -> Opti
     }
 }
 
-/// Generate the server's resources from `apk` into a fresh directory and
-/// swap it in, so a failed dump keeps the previous resources.
-pub fn resources(paths: &Paths, apk: &Path, progress: &mut Forward) -> Result<ResourcesRecord> {
-    let target = paths.resources_dir();
-    let fresh = target.with_file_name("resources.new");
-    let old = target.with_file_name("resources.old");
-    for dir in [&fresh, &old] {
-        if dir.exists() {
-            std::fs::remove_dir_all(dir).with_context(|| format!("removing {}", dir.display()))?;
-        }
+/// `dir` with `suffix` added to its name.
+fn sibling(dir: &Path, suffix: &str) -> PathBuf {
+    let mut name = dir.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    dir.with_file_name(name)
+}
+
+fn remove_dir(dir: &Path) -> Result<()> {
+    if dir.exists() {
+        std::fs::remove_dir_all(dir).with_context(|| format!("removing {}", dir.display()))?;
     }
+    Ok(())
+}
+
+/// Put the finished `fresh` directory in the place of `target`.
+fn swap_in(fresh: &Path, target: &Path) -> Result<()> {
+    let old = sibling(target, ".old");
+    remove_dir(&old)?;
+    if target.exists() {
+        std::fs::rename(target, &old).with_context(|| format!("moving {} aside", target.display()))?;
+    }
+    std::fs::rename(fresh, target).with_context(|| format!("moving {} in", target.display()))?;
+    let _ = std::fs::remove_dir_all(&old);
+    Ok(())
+}
+
+/// Generate the server's resources from `apk` and dump the game's own files,
+/// each into a fresh directory that is then swapped in, so a failed dump keeps
+/// the previous ones. The user's edits of the game's files are kept.
+pub fn resources(paths: &Paths, apk: &Path, progress: &mut Forward) -> Result<ResourcesRecord> {
+    let (target, assets) = (paths.resources_dir(), paths.client_assets_dir());
+    let (fresh, fresh_assets) = (sibling(&target, ".new"), sibling(&assets, ".new"));
+    remove_dir(&fresh)?;
+    remove_dir(&fresh_assets)?;
     let mut options = hd_dumper::Options::new(apk, &fresh);
+    options.client_assets = Some(fresh_assets.clone());
     options.require_complete = true;
     // Never look for spec files next to the app or in the working directory.
     options.spec = hd_dumper::Source::Builtin;
@@ -198,20 +222,20 @@ pub fn resources(paths: &Paths, apk: &Path, progress: &mut Forward) -> Result<Re
         Ok(summary) => summary,
         Err(error) => {
             let _ = std::fs::remove_dir_all(&fresh);
+            let _ = std::fs::remove_dir_all(&fresh_assets);
             return Err(error.context("generating the resources"));
         }
     };
     for (file, reason) in &summary.skipped {
         tracing::warn!(%file, %reason, "resource not produced");
     }
-    if target.exists() {
-        std::fs::rename(&target, &old).context("moving the old resources aside")?;
-    }
-    std::fs::rename(&fresh, &target).context("moving the new resources in")?;
-    if old.exists() {
-        let _ = std::fs::remove_dir_all(&old);
-    }
-    progress.message(&format!("Wrote {} resource files", summary.files.len()));
+    swap_in(&fresh_assets, &assets)?;
+    swap_in(&fresh, &target)?;
+    progress.message(&format!(
+        "Wrote {} resource files and {} game files",
+        summary.files.len(),
+        summary.client_assets.unwrap_or_default()
+    ));
     Ok(ResourcesRecord {
         dumper_version: DUMPER_VERSION.into(),
         apk_sha256: summary.apk_sha256,

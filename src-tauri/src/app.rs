@@ -99,6 +99,7 @@ impl App {
             picked_apk: self.paths.picked_apk().is_file(),
             patched_apk: self.paths.patched_apk().is_file(),
             resources: self.paths.resources_dir().is_dir(),
+            client_assets: crate::assets::available(&self.paths),
         }
     }
 

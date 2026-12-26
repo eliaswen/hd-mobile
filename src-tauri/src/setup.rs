@@ -98,6 +98,8 @@ pub struct Files {
     pub picked_apk: bool,
     pub patched_apk: bool,
     pub resources: bool,
+    /// The game's own files, which older versions did not dump.
+    pub client_assets: bool,
 }
 
 impl SetupRecords {
@@ -333,6 +335,7 @@ mod tests {
         picked_apk: true,
         patched_apk: true,
         resources: true,
+        client_assets: true,
     };
 
     #[test]

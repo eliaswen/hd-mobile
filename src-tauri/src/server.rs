@@ -185,7 +185,10 @@ impl ServerManager {
                 .start_service(NOTIFICATION_TITLE, "Starting…")?;
         }
 
-        let server = hd_server::Server::start(server_options(paths, settings))
+        let mut options = server_options(paths, settings);
+        // Replaces `ASSET_URL` with the server's own copy of the game's files.
+        options.updates = crate::assets::updates(paths).context("loading the game files")?;
+        let server = hd_server::Server::start(options)
             .await
             .context("starting the server")?;
         let since = now_millis();

@@ -37,7 +37,7 @@ export interface SetupView {
     patch: PatchRecord | null;
     install: InstallRecord | null;
   };
-  files: { pickedApk: boolean; patchedApk: boolean; resources: boolean };
+  files: { pickedApk: boolean; patchedApk: boolean; resources: boolean; clientAssets: boolean };
   outdated: { resources: boolean; patch: boolean };
   serverRunning: boolean;
 }
