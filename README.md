@@ -42,7 +42,8 @@ it.
 4. **Settings**: idle auto-stop, captures, log level, farm storage (JSON files
    or SQLite), starting cash and diamonds for new accounts, kick on
    desync (on by default), development friends; the game file editor;
-   tool versions and re-running outdated steps; backup and restore; legal notice and licences.
+   updates of the app itself (below), tool versions and re-running outdated
+   steps; backup and restore; legal notice and licences.
 
 ## Install
 
@@ -53,6 +54,14 @@ Android 7.0 (API 24) or newer, on arm64-v8a, armeabi-v7a or x86_64.
 
 **ARMv7 (32-bit ARM) support is experimental.** Setup patches the
 `armeabi-v7a` APK, but the patched game may not start or connect.
+
+**Updates.** When it starts, the app asks GitHub for the latest release and
+shows a newer one on Home and in Settings → Updates. *Download and install*
+downloads the APK, checks it against the SHA-256 GitHub lists for it and
+hands it to Android's installer; stop the server first, and open the app again
+afterwards. *View on GitHub* opens the release page instead. Turn *Check for
+updates* off in Settings → Updates to stop the automatic check; *Check now*
+still works.
 
 You also need the Hay Day 1.43.150 (build 1598) APK, as a single `.apk`, for
 your device's ABI: `arm64-v8a` for almost every phone, `armeabi-v7a` for
@@ -152,7 +161,8 @@ npm run lint
 ```
 
 The Rust tests cover the setup state transitions, settings migration, the
-backup round trip (plain and encrypted), the idle-stop timer and the install
+backup round trip (plain and encrypted), the idle-stop timer, the update check
+and download, and the install
 flow against a mock of the Android side.
 
 The three hd-* crates are Cargo git dependencies pinned to release tags in
