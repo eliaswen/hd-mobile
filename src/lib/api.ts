@@ -100,6 +100,20 @@ export interface ServerSettings {
   launchGame: boolean;
 }
 
+/** A release of hd-mobile newer than this build. */
+export interface Release {
+  version: string;
+  url: string;
+  /** Null when the app cannot install it itself. */
+  apk: { size: number } | null;
+}
+
+export type UpdateOutcome =
+  | { kind: "needsPermission" }
+  | { kind: "installed" }
+  | { kind: "cancelled" }
+  | { kind: "failed"; message: string };
+
 /** A game file the editor can open. */
 export interface AssetFile {
   name: string;
@@ -168,6 +182,10 @@ export const api = {
   serverStatus: () => invoke<ServerStatus>("server_status"),
   getSettings: () => invoke<ServerSettings>("get_settings"),
   updateSettings: (server: ServerSettings) => invoke<ServerSettings>("update_settings", { server }),
+  getUpdateCheck: () => invoke<boolean>("get_update_check"),
+  setUpdateCheck: (enabled: boolean) => invoke<void>("set_update_check", { enabled }),
+  checkUpdate: (automatic: boolean) => invoke<Release | null>("check_update", { automatic }),
+  installUpdate: () => invoke<UpdateOutcome>("install_update"),
   listAssets: () => invoke<AssetFile[]>("list_assets"),
   readAsset: (name: string) => invoke<{ text: string; edited: boolean }>("read_asset", { name }),
   saveAsset: (name: string, text: string) => invoke<boolean>("save_asset", { name, text }),

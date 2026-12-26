@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { api, errorText } from "../lib/api";
   import { ago, app, formatTime } from "../lib/state.svelte";
+  import UpdatePrompt from "../lib/components/UpdatePrompt.svelte";
 
   let { onsetup }: { onsetup: () => void } = $props();
 
@@ -75,6 +76,8 @@
 </script>
 
 <h1>Home</h1>
+
+<UpdatePrompt />
 
 {#if !ready}
   <div class="notice warn">

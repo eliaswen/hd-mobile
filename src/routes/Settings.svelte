@@ -3,6 +3,7 @@
   import { api, errorText, type BackupContents, type LogLevel, type ServerSettings, type Step, type Storage } from "../lib/api";
   import { app } from "../lib/state.svelte";
   import { editor } from "../lib/assets.svelte";
+  import UpdatePrompt from "../lib/components/UpdatePrompt.svelte";
 
   let { onsetup, onassets }: { onsetup: () => void; onassets: () => void } = $props();
 
@@ -15,6 +16,7 @@
   onMount(async () => {
     try {
       load(await api.getSettings());
+      updateCheck = await api.getUpdateCheck();
     } catch (e) {
       saved = { text: errorText(e), tone: "error" };
     }
@@ -56,6 +58,34 @@
   const levels: LogLevel[] = ["error", "warn", "info", "debug", "trace"];
 
   // Updates
+  let updateCheck = $state<boolean | null>(null);
+  let checking = $state(false);
+  let updateMessage = $state<{ text: string; tone: string } | null>(null);
+
+  async function toggleUpdateCheck(enabled: boolean) {
+    updateMessage = null;
+    updateCheck = enabled;
+    try {
+      await api.setUpdateCheck(enabled);
+    } catch (e) {
+      updateCheck = !enabled;
+      updateMessage = { text: errorText(e), tone: "error" };
+    }
+  }
+
+  async function checkNow() {
+    updateMessage = null;
+    checking = true;
+    try {
+      await app.checkUpdate(false);
+      if (!app.update) updateMessage = { text: "hd-mobile is up to date.", tone: "ok" };
+    } catch (e) {
+      updateMessage = { text: errorText(e), tone: "error" };
+    } finally {
+      checking = false;
+    }
+  }
+
   const outdated = $derived(app.setup?.outdated ?? { resources: false, patch: false });
   async function redo(step: Step) {
     try {
@@ -132,6 +162,7 @@
       importEncrypted = null;
       importPassphrase = "";
       load(await api.getSettings());
+      updateCheck = await api.getUpdateCheck();
       await app.refresh();
     } catch (e) {
       backupMessage = { text: errorText(e), tone: "error" };
@@ -259,6 +290,22 @@
       <dd>{app.info.versions.server}</dd>
     </dl>
   {/if}
+  <UpdatePrompt />
+  {#if updateCheck !== null}
+    <label class="toggle update-check">
+      <span>
+        Check for updates<br /><span class="small muted">Asks GitHub for a new version when the app starts</span>
+      </span>
+      <input
+        type="checkbox"
+        bind:checked={() => updateCheck ?? true, (enabled) => void toggleUpdateCheck(enabled)}
+      />
+    </label>
+  {/if}
+  <button onclick={checkNow} disabled={checking || app.updating}>{checking ? "Checking…" : "Check now"}</button>
+  {#if updateMessage}
+    <div class="notice {updateMessage.tone}">{updateMessage.text}</div>
+  {/if}
   {#if outdated.resources}
     <div class="notice warn">
       The resources were made by hd-dumper {app.setup?.records.resources?.dumperVersion}; this build has
@@ -372,3 +419,9 @@
     </p>
   </details>
 </section>
+
+<style>
+  .update-check {
+    margin-top: 0.9rem;
+  }
+</style>

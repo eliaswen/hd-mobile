@@ -7,8 +7,10 @@ import {
   type GameView,
   type LogLine,
   type ProgressEvent,
+  type Release,
   type ServerStatus,
   type SetupView,
+  type UpdateOutcome,
 } from "./api";
 
 /** Lines the UI keeps; the Rust ring holds the same number. */
@@ -34,6 +36,11 @@ class AppState {
   logs = $state<LogLine[]>([]);
   progress = $state<ProgressEvent[]>([]);
   loadError = $state<string | null>(null);
+  /** The newer release found by the last check, if any. */
+  update = $state<Release | null>(null);
+  /** The update is being downloaded or installed. Kept here: it outlives a tab change. */
+  updating = $state(false);
+  updateOutcome = $state<UpdateOutcome | null>(null);
   #started = false;
 
   async start() {
@@ -56,6 +63,31 @@ class AppState {
       this.loadError = errorText(error);
     }
     await this.refresh();
+    try {
+      await this.checkUpdate(true);
+    } catch {
+      // Being offline is fine; the reason is in the log.
+    }
+  }
+
+  /** Automatic checks respect the setting; the user's own always run. */
+  async checkUpdate(automatic: boolean) {
+    this.update = await api.checkUpdate(automatic);
+    this.updateOutcome = null;
+  }
+
+  async installUpdate() {
+    this.updating = true;
+    this.updateOutcome = null;
+    this.progress = this.progress.filter((e) => e.task !== "update");
+    try {
+      this.updateOutcome = await api.installUpdate();
+    } catch (error) {
+      this.updateOutcome = { kind: "failed", message: errorText(error) };
+    } finally {
+      this.updating = false;
+      this.progress = this.progress.filter((e) => e.task !== "update");
+    }
   }
 
   async refresh() {

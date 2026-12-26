@@ -30,7 +30,7 @@
         <span style:width="{pct}%"></span>
       </div>
       <div class="small muted mono">
-        {#if task === "copy"}
+        {#if task === "copy" || task === "update"}
           {formatBytes(entry.done)}{entry.total > entry.done ? ` of ${formatBytes(entry.total)}` : ""}
         {:else}
           {entry.done} / {entry.total} {entry.name}
