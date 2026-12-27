@@ -42,8 +42,8 @@ it.
 4. **Settings**: language, idle auto-stop, captures, log level, farm storage (JSON files
    or SQLite), starting cash and diamonds for new accounts, kick on
    desync (on by default), development friends; the game file editor;
-   updates of the app itself (below), tool versions and re-running outdated
-   steps; backup and restore; legal notice and licences.
+   updates of the app itself (below), tool versions; backup and restore; legal
+   notice and licences.
 
 ## Install
 
@@ -66,6 +66,12 @@ hands it to Android's installer; stop the server first, and open the app again
 afterwards. *View on GitHub* opens the release page instead. Turn *Check for
 updates* off in Settings → Updates to stop the automatic check; *Check now*
 still works.
+
+**After every update of hd-mobile, setup has to run again**: the app generates
+the resources and patches and installs the game again. Your farm is kept. The
+Hay Day APK stays in the app's cache for this; if the cache was cleared, the app
+asks for it again. The server only accepts games patched by the hd-patcher
+version in the installed app.
 
 You also need the Hay Day 1.43.150 (build 1598) APK, as a single `.apk`, for
 your device's ABI: `arm64-v8a` for almost every phone, `armeabi-v7a` for
@@ -129,7 +135,8 @@ Everything runs in one Android process:
   accounts and key; `files/signing.p12` the signing keystore, whose random
   password is in `files/signing.password`; `files/settings.json` the settings
   and what each setup step recorded (versioned, with migrations). The picked
-  and patched APKs live in the cache until setup is done.
+  and patched APKs live in the cache; the patched one is deleted once setup is
+  done.
 - **Logging**: one `tracing` subscriber feeds a ring buffer of the last 5000
   lines, which the Log tab streams, and logcat (tag `hd-mobile`).
 
