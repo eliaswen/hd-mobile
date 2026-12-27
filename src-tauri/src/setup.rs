@@ -166,11 +166,6 @@ impl SetupRecords {
         self.install = Some(record);
     }
 
-    /// Setup finished: the cached APKs are no longer needed.
-    pub fn finish(&mut self) {
-        self.apk = None;
-    }
-
     /// Forget a step's result so the wizard runs it again.
     pub fn redo(&mut self, step: Step) {
         match step {
@@ -379,11 +374,15 @@ mod tests {
         r.installed(install());
         assert_eq!(r.next_step(files, &BUILD), Step::Done);
 
-        r.finish();
-        files.picked_apk = false;
         files.patched_apk = false;
         assert_eq!(r.next_step(files, &BUILD), Step::Done);
-        assert_eq!(r.apk, None);
+
+        // The picked APK stays for the next update, until the cache is cleared.
+        let new = Build { app: "2", ..BUILD };
+        assert_eq!(r.next_step(files, &new), Step::Resources);
+        files.picked_apk = false;
+        assert_eq!(r.next_step(files, &BUILD), Step::Done);
+        assert_eq!(r.next_step(files, &new), Step::Pick);
     }
 
     #[test]

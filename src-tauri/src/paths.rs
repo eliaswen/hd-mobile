@@ -1,5 +1,5 @@
 //! Where the app keeps its files. Everything lives in app-private storage:
-//! `files/` for state that must survive, `cache/` for the APKs in flight.
+//! `files/` for state that must survive, `cache/` for the APKs.
 
 use std::path::{Path, PathBuf};
 
@@ -70,7 +70,8 @@ impl Paths {
         self.files.join("settings.json")
     }
 
-    /// The APK the user picked, copied out of the content provider.
+    /// The APK the user picked, copied out of the content provider. It stays
+    /// after setup, until the user or Android clears the cache.
     pub fn picked_apk(&self) -> PathBuf {
         self.cache.join("picked.apk")
     }

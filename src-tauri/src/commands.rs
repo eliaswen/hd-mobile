@@ -270,14 +270,11 @@ pub async fn run_patch<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> 
     Ok(record)
 }
 
-/// Clear the cached APKs once every step is done.
+/// Delete the patched APK once every step is done. The picked one stays in the
+/// cache, so that setup can run again after an update without asking for it.
 fn finish_if_done(state: &App) {
-    let records = state.settings().setup;
-    if records.next_step(state.files(), &BUILD) == Step::Done && records.apk.is_some() {
-        if let Err(e) = state.update(|s| s.setup.finish()) {
-            tracing::warn!(error = format!("{e:#}"), "could not record the finished setup");
-        }
-        state.clean_cache();
+    if state.settings().setup.next_step(state.files(), &BUILD) == Step::Done {
+        state.remove_patched_apk();
     }
 }
 

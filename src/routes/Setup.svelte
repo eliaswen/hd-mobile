@@ -276,7 +276,7 @@
           {running === "pick" ? t("setup.pick.working") : t("setup.pick.choose")}
         </button>
         <ProgressView task="copy" />
-      {:else if setup?.records.apk}
+      {:else if setup?.records.apk && setup.files.pickedApk}
         <p class="small muted">
           {setup.records.apk.fileName} · {formatBytes(setup.records.apk.size)} · {setup.records.apk.abis.join(", ")}
         </p>

@@ -131,14 +131,13 @@ impl App {
         })
     }
 
-    /// Delete the cached APKs once setup no longer needs them.
-    pub fn clean_cache(&self) {
-        for path in [self.paths.picked_apk(), self.paths.patched_apk()] {
-            match std::fs::remove_file(&path) {
-                Ok(()) => tracing::info!(path = %path.display(), "removed cached APK"),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => tracing::warn!(path = %path.display(), error = %e, "could not remove cached APK"),
-            }
+    /// Delete the patched APK once it is installed.
+    pub fn remove_patched_apk(&self) {
+        let path = self.paths.patched_apk();
+        match std::fs::remove_file(&path) {
+            Ok(()) => tracing::info!(path = %path.display(), "removed the patched APK"),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => tracing::warn!(path = %path.display(), error = %e, "could not remove the patched APK"),
         }
     }
 }
