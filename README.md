@@ -28,7 +28,7 @@ it.
       with a key that belongs to this install.
    4. *Allow installs*: Android's "Install unknown apps" switch for this
       app, shown with a drawing of the screen for the phone's skin (stock
-      Android, Samsung, Xiaomi, OPPO/OnePlus/realme or Android 7).
+      Android, Samsung, Xiaomi, OPPO/OnePlus/realme or Android 6 and 7).
    5. *Install* through Android's package installer. Before it opens, a
       pop-up shows the installer's prompt and Google Play Protect's block
       dialog and what to tap. The original Hay Day can stay installed. A
@@ -50,7 +50,11 @@ it.
 Download `hd-mobile-<version>.apk` from the
 [releases](https://github.com/eliaswen/hd-mobile/releases) and install it
 (allow your browser or file manager to install unknown apps). It needs
-Android 7.0 (API 24) or newer, on arm64-v8a, armeabi-v7a or x86_64.
+Android 6.0 (API 23) or newer, on arm64-v8a, armeabi-v7a or x86_64.
+
+**On Android 6 to 9**, update *Android System WebView* and *Chrome* in Google
+Play first. The app needs version 94 or newer; with an older one it only shows a
+message asking for the update.
 
 **ARMv7 (32-bit ARM) support is experimental.** Setup patches the
 `armeabi-v7a` APK, but the patched game may not start or connect.
