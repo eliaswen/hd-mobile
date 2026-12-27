@@ -331,6 +331,9 @@ pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Op
     // One player per phone: every login plays the same farm, also after the
     // game was reinstalled and lost its saved ID and token.
     options.hd_mobile = true;
+    // This app patches the game itself, and setup runs again after an update,
+    // so only its own patcher's clients are expected.
+    options.pinned_patcher_version = parse_version(crate::steps::PATCHER_VERSION);
     options.no_dump = !settings.captures;
     options.cash = settings.cash;
     options.diamonds = settings.diamonds;
@@ -338,6 +341,13 @@ pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Op
     options.eject_on_checksum_mismatch = settings.kick_on_desync;
     options.log_level = Some(settings.log_level.as_str().into());
     options
+}
+
+/// `major.minor.patch`, without any pre-release or build suffix.
+fn parse_version(version: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = version.split(['-', '+']).next()?.split('.').map(|part| part.parse().ok());
+    let parsed = (parts.next()??, parts.next()??, parts.next()??);
+    parts.next().is_none().then_some(parsed)
 }
 
 /// Fail clearly when another app holds one of the fixed ports.
@@ -406,6 +416,8 @@ mod tests {
         assert_eq!(options.game_listen, "127.0.0.1:9339");
         assert_eq!(options.http_listen, "127.0.0.1:8080");
         assert!(options.hd_mobile);
+        assert!(options.extended_client_integration);
+        assert!(options.pinned_patcher_version.is_some());
         assert!(options.no_dump);
         assert_eq!(options.cash, Some(500));
         assert!(options.dev_friends);
@@ -445,6 +457,14 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(error, Message::ServerKeyChanged.into());
+    }
+
+    #[test]
+    fn versions_are_parsed() {
+        assert_eq!(parse_version("0.4.0"), Some((0, 4, 0)));
+        assert_eq!(parse_version("1.12.3-rc.1"), Some((1, 12, 3)));
+        assert_eq!(parse_version("unknown"), None);
+        assert_eq!(parse_version("0.4"), None);
     }
 
     #[test]
