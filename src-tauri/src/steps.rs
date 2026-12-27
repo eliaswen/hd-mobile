@@ -263,6 +263,8 @@ pub fn patch(paths: &Paths, apk: &Path, abis: Vec<String>, progress: &mut Forwar
             key,
             allow_local_ranges: true,
             bootstrap_url: Some(BOOTSTRAP_URL.into()),
+            keep_login_on_kick: true,
+            ..Default::default()
         }),
         identity: Some(hd_patcher::AppIdentity {
             package: GAME_PACKAGE.into(),
