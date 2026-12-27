@@ -253,4 +253,11 @@
   .l-actions span {
     padding: 0.45rem 0.7rem;
   }
+
+  /* WebView before 111, such as the last one for Android 6. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .progress {
+      background: var(--m-line);
+    }
+  }
 </style>

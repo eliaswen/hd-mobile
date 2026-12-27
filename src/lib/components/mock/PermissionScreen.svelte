@@ -1,6 +1,6 @@
 <script lang="ts">
   // The "Install unknown apps" screen for this app, as each skin draws it.
-  // Animated: tap the switch, it turns on, then go back. Android 7 asks
+  // Animated: tap the switch, it turns on, then go back. Android 6 and 7 ask
   // to confirm a warning first.
   import appIcon from "../../../../assets/icon.svg";
   import { getVersion } from "@tauri-apps/api/app";
@@ -432,7 +432,7 @@
     font-size: 0.68rem;
   }
 
-  /* Android 7: Settings → Security. */
+  /* Android 6 and 7: Settings → Security. */
   .l-bar {
     background: #263238;
     color: #fff;
@@ -486,5 +486,16 @@
     padding: 0.6rem 0.9rem;
     font-size: 0.86rem;
     margin: 0 0.2rem;
+  }
+
+  /* WebView before 111, such as the last one for Android 6. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .pixel-sw:not(.on),
+    .xiaomi-sw:not(.on),
+    .oppo-sw:not(.on),
+    .legacy-sw.on,
+    .p-back {
+      background: var(--m-line);
+    }
   }
 </style>

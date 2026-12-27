@@ -639,4 +639,11 @@
       top: 40%;
     }
   }
+
+  /* WebView before 111, such as the last one for Android 6. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .swipe {
+      background: rgb(20 184 166 / 45%);
+    }
+  }
 </style>

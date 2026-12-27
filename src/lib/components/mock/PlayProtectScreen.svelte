@@ -167,4 +167,11 @@
     border-radius: 999px;
     padding: 0.55rem 1.4rem;
   }
+
+  /* WebView before 111, such as the last one for Android 6. */
+  @supports not (color: color-mix(in srgb, red, blue)) {
+    .bar {
+      background: var(--pp-line);
+    }
+  }
 </style>

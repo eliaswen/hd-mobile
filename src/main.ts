@@ -3,6 +3,9 @@ import "./app.css";
 import App from "./App.svelte";
 import { i18n } from "./lib/i18n/index.svelte";
 
+// This WebView can run the app.
+document.getElementById("outdated-webview")?.remove();
+
 const target = document.getElementById("app");
 if (!target) throw new Error("missing #app");
 

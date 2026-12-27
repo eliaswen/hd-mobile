@@ -7,6 +7,14 @@
     <title>hd-mobile</title>
   </head>
   <body>
+    <!-- Shown by app.css when main.ts, which removes it, does not run. -->
+    <div id="outdated-webview">
+      <h1>Update Android System WebView</h1>
+      <p>
+        hd-mobile cannot start because this phone's web component is too old. Update
+        <b>Android System WebView</b> and <b>Chrome</b> in Google Play, then open hd-mobile again.
+      </p>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

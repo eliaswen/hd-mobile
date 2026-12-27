@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- tauri-plugin-dialog declares API 24 but calls nothing newer than API 23.
+         Check that again when updating it. -->
+    <uses-sdk tools:overrideLibrary="app.tauri.dialog" />
+
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

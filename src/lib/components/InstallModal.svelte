@@ -58,11 +58,18 @@
     width: min(560px, calc(100vw - 2rem));
     /* Centred between the status bar and the navigation bar, not under them. */
     inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem);
+    max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem);
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     box-shadow: 0 12px 40px rgb(0 0 0 / 30%);
+  }
+  /* Not a second max-height above: with env() in it, a WebView without dvh
+     (Android 6 stops at 106) would drop both. */
+  @supports (height: 100dvh) {
+    dialog {
+      max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem);
+    }
   }
   dialog::backdrop {
     background: rgb(0 0 0 / 55%);

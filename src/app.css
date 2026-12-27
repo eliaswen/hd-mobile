@@ -261,3 +261,15 @@ dl.facts dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* In index.html: only seen when the WebView is too old to run main.ts. */
+#outdated-webview {
+  padding: 2rem 1.25rem;
+  visibility: hidden;
+  animation: outdated-webview 0s 5s forwards;
+}
+@keyframes outdated-webview {
+  to {
+    visibility: visible;
+  }
+}
