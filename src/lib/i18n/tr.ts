@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Yamalı oyunu kurun",
   "setup.restoreFirst": "Bu uygulamayı yeniden mi kurdunuz? Oyunun imza anahtarını ve çiftliğinizi korumak için önce [bir yedeği geri yükleyin].",
   "setup.armv7": "**Bu cihaz 32 bit ARM (ARMv7).** Hay Day'i ARMv7 için yamalamak deneyseldir: oyun açılmayabilir veya bağlanamayabilir.",
+  "setup.updated": "hd-mobile son kurulumdan bu yana güncellendi. Kaynakları yeniden oluşturun, ardından oyunu yeniden yamalayıp kurun.",
+  "setup.repatchSeparate": "Yeniden yamalama, oyunu “Hay Day 1.43.150” adıyla ayrı bir uygulama olarak kurar; bu uygulama mevcut oyununuzun yerel verileri olmadan başlar. Mevcut oyun kurulu kalır.",
+  "setup.repatchUpdate": "Yeniden yamalama güncelleme olarak kurulur ve oyun verilerinizi korur.",
   "setup.redo": "Bu adımı tekrarlayın",
   "setup.complete": "Kurulum tamamlandı. [Ana sayfaya gidin]",
   "setup.pick.need": "APKMirror'dan **Hay Day 1.43.150 (build 1598)** tek APK dosyasına ihtiyacınız var. Bölünmüş APK'lar (.apks, .xapk) çalışmaz.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Uygulama açıldığında GitHub'dan yeni sürüm sorar",
   "settings.checkNow": "Şimdi kontrol et",
   "settings.upToDate": "hd-mobile güncel.",
-  "settings.oldResources": "Kaynaklar hd-dumper {old} ile oluşturuldu; bu sürüm {new} kullanıyor.",
-  "settings.oldResourcesRedo": "Yeniden oluştur",
-  "settings.oldPatch": "Oyun hd-patcher {old} ile yamalandı; bu sürüm {new} kullanıyor.",
-  "settings.oldPatchSeparate": "Yeniden yamalama, oyunu “Hay Day 1.43.150” adıyla ayrı bir uygulama olarak kurar; bu uygulama mevcut oyununuzun yerel verileri olmadan başlar. Mevcut oyun kurulu kalır.",
-  "settings.oldPatchUpdate": "Yeniden yamalama güncelleme olarak kurulur ve oyun verilerinizi korur.",
-  "settings.oldPatchRedo": "Yeniden yamala",
 
   // Settings: backup
   "backup.title": "Yedek",

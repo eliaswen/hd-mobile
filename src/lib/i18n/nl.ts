@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Installeer het gepatchte spel",
   "setup.restoreFirst": "Deze app opnieuw geïnstalleerd? [Herstel eerst een back-up] zodat het spel zijn ondertekeningssleutel en je boerderij behoudt.",
   "setup.armv7": "**Dit apparaat heeft 32-bit ARM (ARMv7).** Hay Day patchen voor ARMv7 is experimenteel: het spel start of verbindt mogelijk niet.",
+  "setup.updated": "hd-mobile is bijgewerkt sinds de laatste setup. Maak de resources opnieuw en patch en installeer daarna het spel opnieuw.",
+  "setup.repatchSeparate": "Opnieuw patchen installeert het spel als aparte app, “Hay Day 1.43.150”, die start zonder de lokale gegevens van je huidige spel. Het huidige spel blijft geïnstalleerd.",
+  "setup.repatchUpdate": "Opnieuw patchen installeert als update en behoudt je spelgegevens.",
   "setup.redo": "Doe deze stap opnieuw",
   "setup.complete": "De setup is afgerond. [Naar Home]",
   "setup.pick.need": "Je hebt de losse APK van **Hay Day 1.43.150 (build 1598)** van APKMirror nodig. Gesplitste APK's (.apks, .xapk) werken niet.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Vraagt GitHub om een nieuwe versie als de app start",
   "settings.checkNow": "Nu controleren",
   "settings.upToDate": "hd-mobile is up-to-date.",
-  "settings.oldResources": "De resources zijn gemaakt met hd-dumper {old}; deze build heeft {new}.",
-  "settings.oldResourcesRedo": "Opnieuw maken",
-  "settings.oldPatch": "Het spel is gepatcht met hd-patcher {old}; deze build heeft {new}.",
-  "settings.oldPatchSeparate": "Opnieuw patchen installeert het spel als aparte app, “Hay Day 1.43.150”, die start zonder de lokale gegevens van je huidige spel. Het huidige spel blijft geïnstalleerd.",
-  "settings.oldPatchUpdate": "Opnieuw patchen installeert als update en behoudt je spelgegevens.",
-  "settings.oldPatchRedo": "Opnieuw patchen",
 
   // Settings: backup
   "backup.title": "Back-up",

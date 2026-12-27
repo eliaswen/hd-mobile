@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "ثبّت اللعبة المعدّلة",
   "setup.restoreFirst": "أعدت تثبيت هذا التطبيق؟ [استعد نسخة احتياطية أولاً] حتى تحتفظ اللعبة بمفتاح توقيعها ومزرعتك.",
   "setup.armv7": "**هذا الجهاز من نوع ARM 32 بت (ARMv7).** تعديل Hay Day لـ ARMv7 تجريبي: قد لا تبدأ اللعبة أو لا تتصل.",
+  "setup.updated": "تم تحديث hd-mobile منذ آخر إعداد. أنشئ الموارد من جديد، ثم عدّل اللعبة وثبّتها مرة أخرى.",
+  "setup.repatchSeparate": "إعادة التعديل تثبّت اللعبة كتطبيق منفصل، “Hay Day 1.43.150”، يبدأ بدون بيانات اللعبة المحلية الحالية. تبقى اللعبة الحالية مثبتة.",
+  "setup.repatchUpdate": "إعادة التعديل تُثبَّت كتحديث وتحتفظ ببيانات لعبتك.",
   "setup.redo": "أعد هذه الخطوة",
   "setup.complete": "اكتمل الإعداد. [انتقل إلى الرئيسية]",
   "setup.pick.need": "تحتاج إلى ملف APK واحد من **Hay Day 1.43.150 (build 1598)** من APKMirror. ملفات APK المقسّمة (\u200e.apks، \u200e.xapk) لا تعمل.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "يسأل GitHub عن إصدار جديد عند بدء التطبيق",
   "settings.checkNow": "تحقّق الآن",
   "settings.upToDate": "hd-mobile محدَّث.",
-  "settings.oldResources": "أُنشئت الموارد بواسطة hd-dumper {old}، وهذا الإصدار يستخدم {new}.",
-  "settings.oldResourcesRedo": "أنشئها من جديد",
-  "settings.oldPatch": "عُدّلت اللعبة بواسطة hd-patcher {old}، وهذا الإصدار يستخدم {new}.",
-  "settings.oldPatchSeparate": "إعادة التعديل تثبّت اللعبة كتطبيق منفصل، “Hay Day 1.43.150”، يبدأ بدون بيانات اللعبة المحلية الحالية. تبقى اللعبة الحالية مثبتة.",
-  "settings.oldPatchUpdate": "إعادة التعديل تُثبَّت كتحديث وتحتفظ ببيانات لعبتك.",
-  "settings.oldPatchRedo": "عدّل من جديد",
 
   // Settings: backup
   "backup.title": "النسخ الاحتياطي",

@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "安装已修补的游戏",
   "setup.restoreFirst": "重新安装过本应用？请先[恢复备份]，这样游戏才能保留签名密钥和农场。",
   "setup.armv7": "**此设备为 32 位 ARM（ARMv7）。** 为 ARMv7 修补 Hay Day 仍属实验性功能：游戏可能无法启动或连接。",
+  "setup.updated": "自上次配置以来，hd-mobile 已更新。请重新生成资源，然后重新修补并安装游戏。",
+  "setup.repatchSeparate": "重新修补会将游戏安装为单独的应用“Hay Day 1.43.150”，它不带当前游戏的本地数据。当前游戏仍会保留。",
+  "setup.repatchUpdate": "重新修补会以更新方式安装，并保留你的游戏数据。",
   "setup.redo": "重新执行此步骤",
   "setup.complete": "配置已完成。[前往首页]",
   "setup.pick.need": "你需要从 APKMirror 下载 **Hay Day 1.43.150（build 1598）** 的单个 APK。分包 APK（.apks、.xapk）无法使用。",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "应用启动时向 GitHub 查询新版本",
   "settings.checkNow": "立即检查",
   "settings.upToDate": "hd-mobile 已是最新版本。",
-  "settings.oldResources": "资源由 hd-dumper {old} 生成；此版本使用 {new}。",
-  "settings.oldResourcesRedo": "重新生成",
-  "settings.oldPatch": "游戏由 hd-patcher {old} 修补；此版本使用 {new}。",
-  "settings.oldPatchSeparate": "重新修补会将游戏安装为单独的应用“Hay Day 1.43.150”，它不带当前游戏的本地数据。当前游戏仍会保留。",
-  "settings.oldPatchUpdate": "重新修补会以更新方式安装，并保留你的游戏数据。",
-  "settings.oldPatchRedo": "重新修补",
 
   // Settings: backup
   "backup.title": "备份",

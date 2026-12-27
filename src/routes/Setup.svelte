@@ -21,6 +21,8 @@
 
   const setup = $derived(app.setup);
   const step = $derived(setup?.step ?? "pick");
+  // Made by another version of the app: these steps have to run again.
+  const outdated = $derived(setup?.outdated ?? { resources: false, patch: false });
   // "permission" is not a saved step: it is Android's own switch, read live.
   type UiStep = Step | "permission";
   const order: Exclude<UiStep, "done">[] = ["pick", "resources", "patch", "permission", "install"];
@@ -57,9 +59,9 @@
     const r = setup?.records;
     if (!r) return false;
     if (s === "pick") return r.apk !== null && (setup?.files.pickedApk ?? false);
-    if (s === "resources") return r.resources !== null && (setup?.files.resources ?? false);
-    if (s === "patch") return r.patch !== null;
-    if (s === "install") return r.install !== null;
+    if (s === "resources") return r.resources !== null && !outdated.resources && (setup?.files.resources ?? false);
+    if (s === "patch") return r.patch !== null && !outdated.patch;
+    if (s === "install") return r.install !== null && !outdated.patch;
     return false;
   }
 
@@ -191,6 +193,17 @@
     
     <Rich key="setup.restoreFirst" onlink={onsettings} />
   
+  </div>
+{/if}
+
+{#if outdated.resources || outdated.patch}
+  <div class="notice warn">
+    <p>{t("setup.updated")}</p>
+    {#if outdated.patch}
+      <p class="small">
+        {setup?.records.patch?.package === "com.supercell.hayday" ? t("setup.repatchSeparate") : t("setup.repatchUpdate")}
+      </p>
+    {/if}
   </div>
 {/if}
 

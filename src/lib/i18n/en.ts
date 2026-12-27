@@ -62,6 +62,9 @@ const en = {
   "setup.step.install": "Install the patched game",
   "setup.restoreFirst": "Reinstalled this app? [Restore a backup first] so the game keeps its signing key and your farm.",
   "setup.armv7": "**This device is 32-bit ARM (ARMv7).** Patching Hay Day for ARMv7 is experimental: the game may not start or connect.",
+  "setup.updated": "hd-mobile has been updated since the last setup. Generate the resources again, then patch and install the game again.",
+  "setup.repatchSeparate": "Re-patching installs the game as a separate app, “Hay Day 1.43.150”, which starts without your current game's local data. The current game stays installed.",
+  "setup.repatchUpdate": "Re-patching installs as an update and keeps your game data.",
   "setup.redo": "Redo this step",
   "setup.complete": "Setup is complete. [Go to Home]",
   "setup.pick.need": "You need the single APK of **Hay Day 1.43.150 (build 1598)** from APKMirror. Split APKs (.apks, .xapk) do not work.",
@@ -175,12 +178,6 @@ const en = {
   "settings.updateCheckHint": "Asks GitHub for a new version when the app starts",
   "settings.checkNow": "Check now",
   "settings.upToDate": "hd-mobile is up to date.",
-  "settings.oldResources": "The resources were made by hd-dumper {old}; this build has {new}.",
-  "settings.oldResourcesRedo": "Generate them again",
-  "settings.oldPatch": "The game was patched by hd-patcher {old}; this build has {new}.",
-  "settings.oldPatchSeparate": "Re-patching installs the game as a separate app, “Hay Day 1.43.150”, which starts without your current game's local data. The current game stays installed.",
-  "settings.oldPatchUpdate": "Re-patching installs as an update and keeps your game data.",
-  "settings.oldPatchRedo": "Patch again",
 
   // Settings: backup
   "backup.title": "Backup",

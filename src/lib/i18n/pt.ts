@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Instalar o jogo modificado",
   "setup.restoreFirst": "Reinstalou este app? [Restaure um backup antes] para que o jogo mantenha a chave de assinatura e a sua fazenda.",
   "setup.armv7": "**Este dispositivo usa ARM de 32 bits (ARMv7).** Modificar o Hay Day para ARMv7 é experimental: o jogo pode não iniciar ou não se conectar.",
+  "setup.updated": "O hd-mobile foi atualizado desde a última configuração. Gere os recursos de novo e depois modifique e instale o jogo novamente.",
+  "setup.repatchSeparate": "Modificar de novo instala o jogo como um app separado, “Hay Day 1.43.150”, que começa sem os dados locais do seu jogo atual. O jogo atual continua instalado.",
+  "setup.repatchUpdate": "Modificar de novo instala como atualização e mantém os dados do seu jogo.",
   "setup.redo": "Refazer esta etapa",
   "setup.complete": "A configuração está concluída. [Ir para o Início]",
   "setup.pick.need": "Você precisa do APK único do **Hay Day 1.43.150 (build 1598)** do APKMirror. APKs divididos (.apks, .xapk) não funcionam.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Pede ao GitHub uma nova versão quando o app inicia",
   "settings.checkNow": "Verificar agora",
   "settings.upToDate": "O hd-mobile está atualizado.",
-  "settings.oldResources": "Os recursos foram gerados pelo hd-dumper {old}; esta versão usa {new}.",
-  "settings.oldResourcesRedo": "Gerar de novo",
-  "settings.oldPatch": "O jogo foi modificado pelo hd-patcher {old}; esta versão usa {new}.",
-  "settings.oldPatchSeparate": "Modificar de novo instala o jogo como um app separado, “Hay Day 1.43.150”, que começa sem os dados locais do seu jogo atual. O jogo atual continua instalado.",
-  "settings.oldPatchUpdate": "Modificar de novo instala como atualização e mantém os dados do seu jogo.",
-  "settings.oldPatchRedo": "Modificar de novo",
 
   // Settings: backup
   "backup.title": "Backup",

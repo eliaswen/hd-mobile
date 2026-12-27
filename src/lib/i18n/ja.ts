@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "パッチ適用済みのゲームをインストール",
   "setup.restoreFirst": "このアプリを再インストールしましたか？ゲームが署名キーと農場を保持できるよう、先に[バックアップを復元]してください。",
   "setup.armv7": "**このデバイスは 32 ビット ARM（ARMv7）です。** ARMv7 向けの Hay Day へのパッチ適用は実験的な機能です。ゲームが起動しない、または接続できない場合があります。",
+  "setup.updated": "前回のセットアップ以降に hd-mobile が更新されました。リソースを再生成してから、ゲームにもう一度パッチを適用してインストールしてください。",
+  "setup.repatchSeparate": "パッチを再適用すると、ゲームは「Hay Day 1.43.150」という別のアプリとしてインストールされ、現在のゲームのローカルデータは含まれません。現在のゲームはそのまま残ります。",
+  "setup.repatchUpdate": "パッチの再適用はアップデートとしてインストールされ、ゲームデータは保持されます。",
   "setup.redo": "このステップをやり直す",
   "setup.complete": "セットアップが完了しました。[ホームへ]",
   "setup.pick.need": "APKMirror から **Hay Day 1.43.150（build 1598）** の単一の APK が必要です。分割 APK（.apks、.xapk）は使用できません。",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "アプリの起動時に GitHub へ新しいバージョンを問い合わせます",
   "settings.checkNow": "今すぐ確認",
   "settings.upToDate": "hd-mobile は最新です。",
-  "settings.oldResources": "リソースは hd-dumper {old} で作成されました。このビルドは {new} です。",
-  "settings.oldResourcesRedo": "作り直す",
-  "settings.oldPatch": "ゲームは hd-patcher {old} でパッチが適用されました。このビルドは {new} です。",
-  "settings.oldPatchSeparate": "パッチを再適用すると、ゲームは「Hay Day 1.43.150」という別のアプリとしてインストールされ、現在のゲームのローカルデータは含まれません。現在のゲームはそのまま残ります。",
-  "settings.oldPatchUpdate": "パッチの再適用はアップデートとしてインストールされ、ゲームデータは保持されます。",
-  "settings.oldPatchRedo": "もう一度パッチを適用",
 
   // Settings: backup
   "backup.title": "バックアップ",

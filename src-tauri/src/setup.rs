@@ -53,6 +53,9 @@ pub struct PickedApk {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourcesRecord {
+    /// The hd-mobile version that made them. Older records have none.
+    #[serde(default)]
+    pub app_version: String,
     pub dumper_version: String,
     pub apk_sha256: String,
     pub files: usize,
@@ -62,6 +65,9 @@ pub struct ResourcesRecord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PatchRecord {
+    /// The hd-mobile version that patched the game. Older records have none.
+    #[serde(default)]
+    pub app_version: String,
     pub patcher_version: String,
     pub certificate_sha256: String,
     /// The server public key the game was patched with, hex.
@@ -91,6 +97,14 @@ pub struct SetupRecords {
     pub install: Option<InstallRecord>,
 }
 
+/// The versions of this build that setup's results depend on.
+#[derive(Debug, Clone, Copy)]
+pub struct Build {
+    pub app: &'static str,
+    pub dumper: &'static str,
+    pub patcher: &'static str,
+}
+
 /// Facts about files on disk that the records alone cannot tell.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,12 +121,13 @@ impl SetupRecords {
     ///
     /// Resources and patching both read the picked APK, so a missing one is
     /// asked for first. A patch whose APK is gone before it was installed
-    /// has to be redone.
-    pub fn next_step(&self, files: Files) -> Step {
+    /// has to be redone, and so does everything another build made.
+    pub fn next_step(&self, files: Files, build: &Build) -> Step {
+        let outdated = self.outdated(build);
         let has_apk = self.apk.is_some() && files.picked_apk;
-        let needs_resources = self.resources.is_none() || !files.resources;
+        let needs_resources = self.resources.is_none() || outdated.resources || !files.resources;
         let needs_install = self.install.is_none();
-        let needs_patch = self.patch.is_none() || (needs_install && !files.patched_apk);
+        let needs_patch = self.patch.is_none() || outdated.patch || (needs_install && !files.patched_apk);
         if needs_resources || needs_patch {
             if !has_apk {
                 Step::Pick
@@ -170,17 +185,18 @@ impl SetupRecords {
         }
     }
 
-    /// Steps whose recorded tool version differs from this build's.
-    pub fn outdated(&self, dumper: &str, patcher: &str) -> Outdated {
+    /// Steps last run by another version of hd-mobile, or of the tool. They
+    /// have to run again: the server only accepts games patched by this build.
+    pub fn outdated(&self, build: &Build) -> Outdated {
         Outdated {
             resources: self
                 .resources
                 .as_ref()
-                .is_some_and(|r| r.dumper_version != dumper),
+                .is_some_and(|r| r.app_version != build.app || r.dumper_version != build.dumper),
             patch: self
                 .patch
                 .as_ref()
-                .is_some_and(|p| p.patcher_version != patcher),
+                .is_some_and(|p| p.app_version != build.app || p.patcher_version != build.patcher),
         }
     }
 }
@@ -298,6 +314,8 @@ mod tests {
     use super::*;
     use hd_patcher::{Abi, Inspection, Library};
 
+    const BUILD: Build = Build { app: "1", dumper: "1", patcher: "1" };
+
     fn apk() -> PickedApk {
         PickedApk {
             file_name: "hayday.apk".into(),
@@ -308,6 +326,7 @@ mod tests {
     }
     fn resources(version: &str) -> ResourcesRecord {
         ResourcesRecord {
+            app_version: BUILD.app.into(),
             dumper_version: version.into(),
             apk_sha256: "a".into(),
             files: 1,
@@ -316,6 +335,7 @@ mod tests {
     }
     fn patch(version: &str) -> PatchRecord {
         PatchRecord {
+            app_version: BUILD.app.into(),
             patcher_version: version.into(),
             certificate_sha256: "c".into(),
             server_key: "k".into(),
@@ -342,27 +362,27 @@ mod tests {
     fn fresh_setup_walks_every_step() {
         let mut r = SetupRecords::default();
         let mut files = Files::default();
-        assert_eq!(r.next_step(files), Step::Pick);
+        assert_eq!(r.next_step(files, &BUILD), Step::Pick);
 
         r.picked(apk());
         files.picked_apk = true;
-        assert_eq!(r.next_step(files), Step::Resources);
+        assert_eq!(r.next_step(files, &BUILD), Step::Resources);
 
         r.resources_done(resources("1"));
         files.resources = true;
-        assert_eq!(r.next_step(files), Step::Patch);
+        assert_eq!(r.next_step(files, &BUILD), Step::Patch);
 
         r.patched(patch("1"));
         files.patched_apk = true;
-        assert_eq!(r.next_step(files), Step::Install);
+        assert_eq!(r.next_step(files, &BUILD), Step::Install);
 
         r.installed(install());
-        assert_eq!(r.next_step(files), Step::Done);
+        assert_eq!(r.next_step(files, &BUILD), Step::Done);
 
         r.finish();
         files.picked_apk = false;
         files.patched_apk = false;
-        assert_eq!(r.next_step(files), Step::Done);
+        assert_eq!(r.next_step(files, &BUILD), Step::Done);
         assert_eq!(r.apk, None);
     }
 
@@ -373,7 +393,7 @@ mod tests {
             resources: Some(resources("1")),
             ..Default::default()
         };
-        assert_eq!(r.next_step(ALL), Step::Patch);
+        assert_eq!(r.next_step(ALL, &BUILD), Step::Patch);
     }
 
     #[test]
@@ -386,7 +406,7 @@ mod tests {
             picked_apk: false,
             ..ALL
         };
-        assert_eq!(r.next_step(files), Step::Pick);
+        assert_eq!(r.next_step(files, &BUILD), Step::Pick);
     }
 
     #[test]
@@ -401,7 +421,7 @@ mod tests {
             resources: false,
             ..Files::default()
         };
-        assert_eq!(r.next_step(files), Step::Pick);
+        assert_eq!(r.next_step(files, &BUILD), Step::Pick);
         let files = Files {
             resources: false,
             picked_apk: true,
@@ -409,7 +429,7 @@ mod tests {
         };
         let mut r = r;
         r.picked(apk());
-        assert_eq!(r.next_step(files), Step::Resources);
+        assert_eq!(r.next_step(files, &BUILD), Step::Resources);
     }
 
     #[test]
@@ -424,7 +444,7 @@ mod tests {
             patched_apk: false,
             ..ALL
         };
-        assert_eq!(r.next_step(files), Step::Patch);
+        assert_eq!(r.next_step(files, &BUILD), Step::Patch);
     }
 
     #[test]
@@ -439,7 +459,7 @@ mod tests {
         assert_eq!(r.patch, None);
         assert_eq!(r.install, None);
         assert_eq!(r.resources, Some(resources("1")));
-        assert_eq!(r.next_step(Files::default()), Step::Pick);
+        assert_eq!(r.next_step(Files::default(), &BUILD), Step::Pick);
     }
 
     #[test]
@@ -466,9 +486,9 @@ mod tests {
             install: Some(install()),
         };
         r.redo(Step::Resources);
-        assert_eq!(r.next_step(ALL), Step::Resources);
-        r.resources_done(resources("2"));
-        assert_eq!(r.next_step(ALL), Step::Done);
+        assert_eq!(r.next_step(ALL, &BUILD), Step::Resources);
+        r.resources_done(resources("1"));
+        assert_eq!(r.next_step(ALL, &BUILD), Step::Done);
     }
 
     #[test]
@@ -481,22 +501,55 @@ mod tests {
         assert_eq!(r.install, None);
     }
 
+    fn finished() -> SetupRecords {
+        SetupRecords {
+            apk: None,
+            resources: Some(resources("1")),
+            patch: Some(patch("1")),
+            install: Some(install()),
+        }
+    }
+
     #[test]
-    fn outdated_versions() {
-        let r = SetupRecords {
-            resources: Some(resources("0.2.0")),
-            patch: Some(patch("0.2.0")),
-            ..Default::default()
-        };
-        assert_eq!(r.outdated("0.2.0", "0.2.0"), Outdated::default());
-        assert_eq!(
-            r.outdated("0.3.0", "0.2.0"),
-            Outdated {
-                resources: true,
-                patch: false
-            }
-        );
-        assert_eq!(SetupRecords::default().outdated("x", "y"), Outdated::default());
+    fn an_app_update_means_dumping_and_patching_again() {
+        let mut r = finished();
+        assert_eq!(r.outdated(&BUILD), Outdated::default());
+        assert_eq!(r.next_step(ALL, &BUILD), Step::Done);
+
+        // The tools stay the same; only hd-mobile is newer.
+        let new = Build { app: "2", ..BUILD };
+        assert_eq!(r.outdated(&new), Outdated { resources: true, patch: true });
+        assert_eq!(r.next_step(ALL, &new), Step::Pick);
+        assert_eq!(r.game_package(), GAME_PACKAGE);
+
+        r.picked(apk());
+        assert_eq!(r.next_step(ALL, &new), Step::Resources);
+        r.resources_done(ResourcesRecord { app_version: "2".into(), ..resources("1") });
+        assert_eq!(r.next_step(ALL, &new), Step::Patch);
+        r.patched(PatchRecord { app_version: "2".into(), ..patch("1") });
+        assert_eq!(r.next_step(ALL, &new), Step::Install);
+        r.installed(install());
+        assert_eq!(r.next_step(ALL, &new), Step::Done);
+    }
+
+    #[test]
+    fn records_without_an_app_version_are_outdated() {
+        let mut value = serde_json::to_value(finished()).unwrap();
+        for record in ["resources", "patch"] {
+            value[record].as_object_mut().unwrap().remove("appVersion").unwrap();
+        }
+        let r: SetupRecords = serde_json::from_value(value).unwrap();
+        assert_eq!(r.outdated(&BUILD), Outdated { resources: true, patch: true });
+    }
+
+    #[test]
+    fn another_tool_version_is_outdated() {
+        let r = finished();
+        let dumper = Build { dumper: "2", ..BUILD };
+        assert_eq!(r.outdated(&dumper), Outdated { resources: true, patch: false });
+        let patcher = Build { patcher: "2", ..BUILD };
+        assert_eq!(r.outdated(&patcher), Outdated { resources: false, patch: true });
+        assert_eq!(SetupRecords::default().outdated(&BUILD), Outdated::default());
     }
 
     fn lib(entry: &str, abi: Option<Abi>, supported: bool) -> Library {

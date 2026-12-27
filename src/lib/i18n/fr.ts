@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Installer le jeu patché",
   "setup.restoreFirst": "Vous avez réinstallé cette appli ? [Restaurez d'abord une sauvegarde] pour que le jeu garde sa clé de signature et votre ferme.",
   "setup.armv7": "**Cet appareil utilise l'ARM 32 bits (ARMv7).** Le patch de Hay Day pour ARMv7 est expérimental : le jeu peut ne pas démarrer ou ne pas se connecter.",
+  "setup.updated": "hd-mobile a été mis à jour depuis la dernière installation. Générez à nouveau les ressources, puis patchez et réinstallez le jeu.",
+  "setup.repatchSeparate": "Patcher à nouveau installe le jeu comme appli séparée, « Hay Day 1.43.150 », qui démarre sans les données locales de votre jeu actuel. Le jeu actuel reste installé.",
+  "setup.repatchUpdate": "Patcher à nouveau s'installe comme une mise à jour et conserve les données de votre jeu.",
   "setup.redo": "Refaire cette étape",
   "setup.complete": "L'installation est terminée. [Aller à l'accueil]",
   "setup.pick.need": "Il vous faut l'APK unique de **Hay Day 1.43.150 (build 1598)** depuis APKMirror. Les APK fractionnés (.apks, .xapk) ne fonctionnent pas.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Demande à GitHub s'il existe une nouvelle version au démarrage de l'appli",
   "settings.checkNow": "Vérifier maintenant",
   "settings.upToDate": "hd-mobile est à jour.",
-  "settings.oldResources": "Les ressources ont été générées par hd-dumper {old} ; cette version utilise {new}.",
-  "settings.oldResourcesRedo": "Les générer à nouveau",
-  "settings.oldPatch": "Le jeu a été patché par hd-patcher {old} ; cette version utilise {new}.",
-  "settings.oldPatchSeparate": "Patcher à nouveau installe le jeu comme appli séparée, « Hay Day 1.43.150 », qui démarre sans les données locales de votre jeu actuel. Le jeu actuel reste installé.",
-  "settings.oldPatchUpdate": "Patcher à nouveau s'installe comme une mise à jour et conserve les données de votre jeu.",
-  "settings.oldPatchRedo": "Patcher à nouveau",
 
   // Settings: backup
   "backup.title": "Sauvegarde",

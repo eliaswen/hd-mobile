@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "패치된 게임 설치하기",
   "setup.restoreFirst": "이 앱을 다시 설치하셨나요? 게임이 서명 키와 농장을 유지하도록 먼저 [백업 복원하기]를 누르세요.",
   "setup.armv7": "**이 기기는 32비트 ARM(ARMv7)이에요.** ARMv7용 Hay Day 패치는 실험적이어서, 게임이 시작되지 않거나 연결되지 않을 수 있어요.",
+  "setup.updated": "마지막 준비 이후 hd-mobile이 업데이트되었어요. 리소스를 다시 만든 다음, 게임을 다시 패치해서 설치하세요.",
+  "setup.repatchSeparate": "다시 패치하면 게임이 별도 앱 “Hay Day 1.43.150”으로 설치되며, 현재 게임의 로컬 데이터 없이 시작해요. 현재 게임은 그대로 설치되어 있어요.",
+  "setup.repatchUpdate": "다시 패치하면 업데이트로 설치되고, 게임 데이터는 유지돼요.",
   "setup.redo": "이 단계 다시 하기",
   "setup.complete": "준비가 끝났어요. [홈으로 가기]",
   "setup.pick.need": "APKMirror에서 **Hay Day 1.43.150(빌드 1598)**의 단일 APK가 필요해요. 분할 APK(.apks, .xapk)는 작동하지 않아요.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "앱이 시작할 때 GitHub에 새 버전이 있는지 물어요",
   "settings.checkNow": "지금 확인",
   "settings.upToDate": "hd-mobile이 최신 버전이에요.",
-  "settings.oldResources": "리소스는 hd-dumper {old} 버전으로 만들어졌고, 이 빌드는 {new} 버전이에요.",
-  "settings.oldResourcesRedo": "다시 만들기",
-  "settings.oldPatch": "게임은 hd-patcher {old} 버전으로 패치되었고, 이 빌드는 {new} 버전이에요.",
-  "settings.oldPatchSeparate": "다시 패치하면 게임이 별도 앱 “Hay Day 1.43.150”으로 설치되며, 현재 게임의 로컬 데이터 없이 시작해요. 현재 게임은 그대로 설치되어 있어요.",
-  "settings.oldPatchUpdate": "다시 패치하면 업데이트로 설치되고, 게임 데이터는 유지돼요.",
-  "settings.oldPatchRedo": "다시 패치",
 
   // Settings: backup
   "backup.title": "백업",

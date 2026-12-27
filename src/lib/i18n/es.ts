@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Instalar el juego parcheado",
   "setup.restoreFirst": "¿Has reinstalado esta app? [Restaura antes una copia de seguridad] para que el juego conserve su clave de firma y tu granja.",
   "setup.armv7": "**Este dispositivo es ARM de 32 bits (ARMv7).** Parchear Hay Day para ARMv7 es experimental: es posible que el juego no se inicie o no se conecte.",
+  "setup.updated": "hd-mobile se ha actualizado desde la última configuración. Genera los recursos de nuevo y después vuelve a parchear e instalar el juego.",
+  "setup.repatchSeparate": "Volver a parchear instala el juego como una app aparte, «Hay Day 1.43.150», que se inicia sin los datos locales de tu juego actual. El juego actual sigue instalado.",
+  "setup.repatchUpdate": "Volver a parchear se instala como actualización y mantiene los datos de tu juego.",
   "setup.redo": "Repetir este paso",
   "setup.complete": "La configuración se ha completado. [Ir a Inicio]",
   "setup.pick.need": "Necesitas el APK único de **Hay Day 1.43.150 (build 1598)** de APKMirror. Los APK divididos (.apks, .xapk) no funcionan.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Pregunta a GitHub si hay una versión nueva al iniciar la app",
   "settings.checkNow": "Comprobar ahora",
   "settings.upToDate": "hd-mobile está actualizado.",
-  "settings.oldResources": "Los recursos los creó hd-dumper {old}; esta versión usa {new}.",
-  "settings.oldResourcesRedo": "Volver a generarlos",
-  "settings.oldPatch": "El juego lo parcheó hd-patcher {old}; esta versión usa {new}.",
-  "settings.oldPatchSeparate": "Volver a parchear instala el juego como una app aparte, «Hay Day 1.43.150», que se inicia sin los datos locales de tu juego actual. El juego actual sigue instalado.",
-  "settings.oldPatchUpdate": "Volver a parchear se instala como actualización y mantiene los datos de tu juego.",
-  "settings.oldPatchRedo": "Parchear de nuevo",
 
   // Settings: backup
   "backup.title": "Copia de seguridad",

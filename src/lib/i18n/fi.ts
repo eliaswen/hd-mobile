@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Asenna patchattu peli",
   "setup.restoreFirst": "Asensitko tämän sovelluksen uudelleen? [Palauta varmuuskopio ensin], jotta peli säilyttää allekirjoitusavaimensa ja maatilasi.",
   "setup.armv7": "**Tämä laite on 32-bittinen ARM (ARMv7).** Hay Day -pelin patchaus ARMv7:lle on kokeellinen: peli ei ehkä käynnisty tai yhdisty.",
+  "setup.updated": "hd-mobile on päivitetty edellisen asennuksen jälkeen. Luo resurssit uudelleen ja sitten patchaa ja asenna peli uudelleen.",
+  "setup.repatchSeparate": "Uudelleenpatchaus asentaa pelin erillisenä sovelluksena, “Hay Day 1.43.150”, joka käynnistyy ilman nykyisen pelisi paikallisia tietoja. Nykyinen peli jää asennetuksi.",
+  "setup.repatchUpdate": "Uudelleenpatchaus asentuu päivityksenä ja säilyttää pelitietosi.",
   "setup.redo": "Tee tämä vaihe uudelleen",
   "setup.complete": "Asennus on valmis. [Siirry kotiin]",
   "setup.pick.need": "Tarvitset yhden APK-tiedoston **Hay Day 1.43.150 (build 1598)** -versiolle APKMirrorista. Jaetut APK:t (.apks, .xapk) eivät toimi.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Kysyy GitHubilta uutta versiota, kun sovellus käynnistyy",
   "settings.checkNow": "Tarkista nyt",
   "settings.upToDate": "hd-mobile on ajan tasalla.",
-  "settings.oldResources": "Resurssit on luonut hd-dumper {old}; tässä versiossa on {new}.",
-  "settings.oldResourcesRedo": "Luo ne uudelleen",
-  "settings.oldPatch": "Pelin on patchannut hd-patcher {old}; tässä versiossa on {new}.",
-  "settings.oldPatchSeparate": "Uudelleenpatchaus asentaa pelin erillisenä sovelluksena, “Hay Day 1.43.150”, joka käynnistyy ilman nykyisen pelisi paikallisia tietoja. Nykyinen peli jää asennetuksi.",
-  "settings.oldPatchUpdate": "Uudelleenpatchaus asentuu päivityksenä ja säilyttää pelitietosi.",
-  "settings.oldPatchRedo": "Patchaa uudelleen",
 
   // Settings: backup
   "backup.title": "Varmuuskopio",

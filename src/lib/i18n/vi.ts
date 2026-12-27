@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Cài game đã vá",
   "setup.restoreFirst": "Vừa cài lại ứng dụng này? [Khôi phục bản sao lưu trước] để game giữ khóa ký và nông trại của bạn.",
   "setup.armv7": "**Thiết bị này dùng ARM 32-bit (ARMv7).** Việc vá Hay Day cho ARMv7 còn thử nghiệm: game có thể không khởi động hoặc không kết nối được.",
+  "setup.updated": "hd-mobile đã được cập nhật kể từ lần thiết lập trước. Hãy tạo lại tài nguyên, rồi vá và cài lại game.",
+  "setup.repatchSeparate": "Vá lại sẽ cài game thành một ứng dụng riêng, “Hay Day 1.43.150”, khởi động không có dữ liệu cục bộ của game hiện tại. Game hiện tại vẫn được giữ lại.",
+  "setup.repatchUpdate": "Vá lại sẽ cài dưới dạng cập nhật và giữ dữ liệu game.",
   "setup.redo": "Làm lại bước này",
   "setup.complete": "Thiết lập đã xong. [Về trang chủ]",
   "setup.pick.need": "Bạn cần file APK đơn của **Hay Day 1.43.150 (bản 1598)** từ APKMirror. APK chia nhỏ (.apks, .xapk) không dùng được.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Hỏi GitHub về phiên bản mới khi ứng dụng khởi động",
   "settings.checkNow": "Kiểm tra ngay",
   "settings.upToDate": "hd-mobile đã là bản mới nhất.",
-  "settings.oldResources": "Tài nguyên được tạo bằng hd-dumper {old}; bản này dùng {new}.",
-  "settings.oldResourcesRedo": "Tạo lại",
-  "settings.oldPatch": "Game được vá bằng hd-patcher {old}; bản này dùng {new}.",
-  "settings.oldPatchSeparate": "Vá lại sẽ cài game thành một ứng dụng riêng, “Hay Day 1.43.150”, khởi động không có dữ liệu cục bộ của game hiện tại. Game hiện tại vẫn được giữ lại.",
-  "settings.oldPatchUpdate": "Vá lại sẽ cài dưới dạng cập nhật và giữ dữ liệu game.",
-  "settings.oldPatchRedo": "Vá lại",
 
   // Settings: backup
   "backup.title": "Sao lưu",

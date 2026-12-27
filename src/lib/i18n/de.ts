@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Gepatchtes Spiel installieren",
   "setup.restoreFirst": "Diese App neu installiert? [Zuerst ein Backup wiederherstellen], damit das Spiel seinen Signaturschlüssel und deine Farm behält.",
   "setup.armv7": "**Dieses Gerät hat 32-Bit-ARM (ARMv7).** Das Patchen von Hay Day für ARMv7 ist experimentell: Das Spiel startet oder verbindet sich eventuell nicht.",
+  "setup.updated": "hd-mobile wurde seit der letzten Einrichtung aktualisiert. Erzeuge die Ressourcen neu, patche dann das Spiel und installiere es erneut.",
+  "setup.repatchSeparate": "Erneutes Patchen installiert das Spiel als separate App „Hay Day 1.43.150“, die ohne die lokalen Daten deines aktuellen Spiels startet. Das aktuelle Spiel bleibt installiert.",
+  "setup.repatchUpdate": "Erneutes Patchen installiert als Update und behält deine Spieldaten.",
   "setup.redo": "Diesen Schritt wiederholen",
   "setup.complete": "Die Einrichtung ist abgeschlossen. [Zur Startseite]",
   "setup.pick.need": "Du brauchst die einzelne APK von **Hay Day 1.43.150 (Build 1598)** von APKMirror. Geteilte APKs (.apks, .xapk) funktionieren nicht.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Fragt beim Start der App bei GitHub nach einer neuen Version",
   "settings.checkNow": "Jetzt prüfen",
   "settings.upToDate": "hd-mobile ist aktuell.",
-  "settings.oldResources": "Die Ressourcen wurden mit hd-dumper {old} erstellt; diese Version hat {new}.",
-  "settings.oldResourcesRedo": "Neu erzeugen",
-  "settings.oldPatch": "Das Spiel wurde mit hd-patcher {old} gepatcht; diese Version hat {new}.",
-  "settings.oldPatchSeparate": "Erneutes Patchen installiert das Spiel als separate App „Hay Day 1.43.150“, die ohne die lokalen Daten deines aktuellen Spiels startet. Das aktuelle Spiel bleibt installiert.",
-  "settings.oldPatchUpdate": "Erneutes Patchen installiert als Update und behält deine Spieldaten.",
-  "settings.oldPatchRedo": "Erneut patchen",
 
   // Settings: backup
   "backup.title": "Backup",

@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Installera det patchade spelet",
   "setup.restoreFirst": "Installerade du om den här appen? [Återställ en säkerhetskopia först] så att spelet behåller sin signeringsnyckel och din gård.",
   "setup.armv7": "**Den här enheten är 32-bitars ARM (ARMv7).** Patchning av Hay Day för ARMv7 är experimentell: spelet kanske inte startar eller ansluter.",
+  "setup.updated": "hd-mobile har uppdaterats sedan den senaste installationen. Skapa resurserna igen och patcha och installera sedan spelet igen.",
+  "setup.repatchSeparate": "Patcha om installerar spelet som en separat app, “Hay Day 1.43.150”, som startar utan din nuvarande gårds lokala data. Det nuvarande spelet finns kvar installerat.",
+  "setup.repatchUpdate": "Patcha om installeras som en uppdatering och behåller spelets data.",
   "setup.redo": "Gör om det här steget",
   "setup.complete": "Installationen är klar. [Gå till Hem]",
   "setup.pick.need": "Du behöver den enda APK-filen för **Hay Day 1.43.150 (build 1598)** från APKMirror. Delade APK-filer (.apks, .xapk) fungerar inte.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Frågar GitHub efter en ny version när appen startar",
   "settings.checkNow": "Sök nu",
   "settings.upToDate": "hd-mobile är uppdaterad.",
-  "settings.oldResources": "Resurserna skapades av hd-dumper {old}; den här versionen har {new}.",
-  "settings.oldResourcesRedo": "Skapa dem igen",
-  "settings.oldPatch": "Spelet patchades av hd-patcher {old}; den här versionen har {new}.",
-  "settings.oldPatchSeparate": "Patcha om installerar spelet som en separat app, “Hay Day 1.43.150”, som startar utan din nuvarande gårds lokala data. Det nuvarande spelet finns kvar installerat.",
-  "settings.oldPatchUpdate": "Patcha om installeras som en uppdatering och behåller spelets data.",
-  "settings.oldPatchRedo": "Patcha igen",
 
   // Settings: backup
   "backup.title": "Säkerhetskopia",

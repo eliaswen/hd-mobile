@@ -23,12 +23,14 @@ export interface PickedApk {
   pickedAt: number;
 }
 export interface ResourcesRecord {
+  appVersion: string;
   dumperVersion: string;
   apkSha256: string;
   files: number;
   at: number;
 }
 export interface PatchRecord {
+  appVersion: string;
   patcherVersion: string;
   certificateSha256: string;
   serverKey: string;

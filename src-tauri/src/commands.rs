@@ -21,7 +21,7 @@ use crate::server::{NotificationText, ServerStatus};
 use crate::settings::ServerSettings;
 use crate::setup::{ApkVerdict, Files, GameStatus, Outdated, PatchRecord, ResourcesRecord, SetupRecords, Step};
 use crate::steps::{
-    self, DUMPER_VERSION, Forward, InstallOutcome, PATCHER_VERSION, SERVER_VERSION, SessionEnd, Sink,
+    self, APP_VERSION, BUILD, DUMPER_VERSION, Forward, InstallOutcome, PATCHER_VERSION, SERVER_VERSION, SessionEnd, Sink,
 };
 use crate::update::{self, Release, UpdateOutcome};
 
@@ -74,7 +74,7 @@ pub async fn app_info(state: State<'_, App>) -> CmdResult<AppInfo> {
     };
     Ok(AppInfo {
         versions: Versions {
-            app: env!("CARGO_PKG_VERSION"),
+            app: APP_VERSION,
             patcher: PATCHER_VERSION,
             dumper: DUMPER_VERSION,
             server: SERVER_VERSION,
@@ -101,8 +101,8 @@ async fn setup_view(state: &App) -> SetupView {
     let records = state.settings().setup;
     let files = state.files();
     SetupView {
-        step: records.next_step(files),
-        outdated: records.outdated(DUMPER_VERSION, PATCHER_VERSION),
+        step: records.next_step(files, &BUILD),
+        outdated: records.outdated(&BUILD),
         records,
         files,
         server_running: state.server.is_running().await,
@@ -273,7 +273,7 @@ pub async fn run_patch<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> 
 /// Clear the cached APKs once every step is done.
 fn finish_if_done(state: &App) {
     let records = state.settings().setup;
-    if records.next_step(state.files()) == Step::Done && records.apk.is_some() {
+    if records.next_step(state.files(), &BUILD) == Step::Done && records.apk.is_some() {
         if let Err(e) = state.update(|s| s.setup.finish()) {
             tracing::warn!(error = format!("{e:#}"), "could not record the finished setup");
         }

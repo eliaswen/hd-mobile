@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Pasang permainan yang telah ditampal",
   "setup.restoreFirst": "Memasang semula apl ini? [Pulihkan sandaran dahulu] supaya permainan mengekalkan kunci tandatangannya dan ladang anda.",
   "setup.armv7": "**Peranti ini ialah ARM 32-bit (ARMv7).** Menampal Hay Day untuk ARMv7 masih eksperimen: permainan mungkin tidak dapat dimulakan atau bersambung.",
+  "setup.updated": "hd-mobile telah dikemas kini sejak persediaan terakhir. Jana sumber semula, kemudian tampal dan pasang permainan semula.",
+  "setup.repatchSeparate": "Menampal semula memasang permainan sebagai apl berasingan, “Hay Day 1.43.150”, yang bermula tanpa data tempatan permainan semasa anda. Permainan semasa kekal dipasang.",
+  "setup.repatchUpdate": "Menampal semula dipasang sebagai kemas kini dan mengekalkan data permainan anda.",
   "setup.redo": "Ulang langkah ini",
   "setup.complete": "Persediaan selesai. [Pergi ke Utama]",
   "setup.pick.need": "Anda memerlukan satu fail APK **Hay Day 1.43.150 (build 1598)** daripada APKMirror. APK berpecah (.apks, .xapk) tidak berfungsi.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Bertanya GitHub tentang versi baharu apabila apl dimulakan",
   "settings.checkNow": "Semak sekarang",
   "settings.upToDate": "hd-mobile sudah terkini.",
-  "settings.oldResources": "Sumber dibuat oleh hd-dumper {old}; binaan ini mempunyai {new}.",
-  "settings.oldResourcesRedo": "Jana semula",
-  "settings.oldPatch": "Permainan ditampal oleh hd-patcher {old}; binaan ini mempunyai {new}.",
-  "settings.oldPatchSeparate": "Menampal semula memasang permainan sebagai apl berasingan, “Hay Day 1.43.150”, yang bermula tanpa data tempatan permainan semasa anda. Permainan semasa kekal dipasang.",
-  "settings.oldPatchUpdate": "Menampal semula dipasang sebagai kemas kini dan mengekalkan data permainan anda.",
-  "settings.oldPatchRedo": "Tampal semula",
 
   // Settings: backup
   "backup.title": "Sandaran",

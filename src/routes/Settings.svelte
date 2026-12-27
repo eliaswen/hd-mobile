@@ -88,7 +88,6 @@
     }
   }
 
-  const outdated = $derived(app.setup?.outdated ?? { resources: false, patch: false });
   async function redo(step: Step) {
     try {
       app.setup = await api.redoStep(step);
@@ -317,29 +316,6 @@
   <button onclick={checkNow} disabled={checking || app.updating}>{checking ? t("common.checking") : t("settings.checkNow")}</button>
   {#if updateMessage}
     <div class="notice {updateMessage.tone}">{updateMessage.text}</div>
-  {/if}
-  {#if outdated.resources}
-    <div class="notice warn">
-      {t("settings.oldResources", {
-        old: app.setup?.records.resources?.dumperVersion ?? "",
-        new: app.info?.versions.dumper ?? "",
-      })}
-      <div><button class="link" onclick={() => redo("resources")}>{t("settings.oldResourcesRedo")}</button></div>
-    </div>
-  {/if}
-  {#if outdated.patch}
-    <div class="notice warn">
-      {t("settings.oldPatch", {
-        old: app.setup?.records.patch?.patcherVersion ?? "",
-        new: app.info?.versions.patcher ?? "",
-      })}
-      {#if app.setup?.records.patch?.package === "com.supercell.hayday"}
-        {t("settings.oldPatchSeparate")}
-      {:else}
-        {t("settings.oldPatchUpdate")}
-      {/if}
-      <div><button class="link" onclick={() => redo("patch")}>{t("settings.oldPatchRedo")}</button></div>
-    </div>
   {/if}
 </section>
 

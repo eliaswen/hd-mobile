@@ -15,12 +15,14 @@ use crate::message::{Failure, Message};
 use crate::paths::Paths;
 use crate::platform::Platform;
 use crate::setup::{
-    ApkVerdict, BOOTSTRAP_URL, GAME_HOST, GAME_LABEL, GAME_PACKAGE, GAME_PORT, GameStatus, InstallRecord,
+    ApkVerdict, BOOTSTRAP_URL, Build, GAME_HOST, GAME_LABEL, GAME_PACKAGE, GAME_PORT, GameStatus, InstallRecord,
     PatchRecord, PickedApk, ResourcesRecord, classify_apk, classify_game,
 };
 
 pub const PATCHER_VERSION: &str = env!("HD_PATCHER_VERSION");
 pub const DUMPER_VERSION: &str = env!("HD_DUMPER_VERSION");
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const BUILD: Build = Build { app: APP_VERSION, dumper: DUMPER_VERSION, patcher: PATCHER_VERSION };
 pub const SERVER_VERSION: &str = env!("HD_SERVER_VERSION");
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -245,6 +247,7 @@ pub fn resources(paths: &Paths, apk: &Path, progress: &mut Forward) -> Result<Re
         files: summary.client_assets.unwrap_or_default(),
     });
     Ok(ResourcesRecord {
+        app_version: APP_VERSION.into(),
         dumper_version: DUMPER_VERSION.into(),
         apk_sha256: summary.apk_sha256,
         files: summary.files.len(),
@@ -277,6 +280,7 @@ pub fn patch(paths: &Paths, apk: &Path, abis: Vec<String>, progress: &mut Forwar
         tracing::info!(%edit, "applied");
     }
     Ok(PatchRecord {
+        app_version: APP_VERSION.into(),
         patcher_version: PATCHER_VERSION.into(),
         certificate_sha256: report.certificate_sha256,
         server_key: crate::server::hex(&key),

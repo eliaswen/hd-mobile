@@ -59,6 +59,9 @@ const messages: Messages = {
   "setup.step.install": "Pasang game yang sudah di-patch",
   "setup.restoreFirst": "Memasang ulang aplikasi ini? [Pulihkan cadangan dulu] agar game tetap memakai kunci tanda tangannya dan pertanian kamu.",
   "setup.armv7": "**Perangkat ini ARM 32-bit (ARMv7).** Patch Hay Day untuk ARMv7 masih eksperimental: game mungkin tidak bisa dibuka atau terhubung.",
+  "setup.updated": "hd-mobile sudah diperbarui sejak penyiapan terakhir. Buat ulang resource, lalu patch dan pasang game lagi.",
+  "setup.repatchSeparate": "Patch ulang memasang game sebagai aplikasi terpisah, “Hay Day 1.43.150”, yang dimulai tanpa data lokal game kamu yang sekarang. Game yang sekarang tetap terpasang.",
+  "setup.repatchUpdate": "Patch ulang dipasang sebagai pembaruan dan menyimpan data game kamu.",
   "setup.redo": "Ulangi langkah ini",
   "setup.complete": "Penyiapan selesai. [Ke Beranda]",
   "setup.pick.need": "Kamu butuh satu file APK **Hay Day 1.43.150 (build 1598)** dari APKMirror. APK terpisah (.apks, .xapk) tidak bisa dipakai.",
@@ -172,12 +175,6 @@ const messages: Messages = {
   "settings.updateCheckHint": "Menanyakan versi baru ke GitHub saat aplikasi dimulai",
   "settings.checkNow": "Periksa sekarang",
   "settings.upToDate": "hd-mobile sudah versi terbaru.",
-  "settings.oldResources": "Resource dibuat oleh hd-dumper {old}; build ini memakai {new}.",
-  "settings.oldResourcesRedo": "Buat ulang",
-  "settings.oldPatch": "Game di-patch oleh hd-patcher {old}; build ini memakai {new}.",
-  "settings.oldPatchSeparate": "Patch ulang memasang game sebagai aplikasi terpisah, “Hay Day 1.43.150”, yang dimulai tanpa data lokal game kamu yang sekarang. Game yang sekarang tetap terpasang.",
-  "settings.oldPatchUpdate": "Patch ulang dipasang sebagai pembaruan dan menyimpan data game kamu.",
-  "settings.oldPatchRedo": "Patch ulang",
 
   // Settings: backup
   "backup.title": "Cadangan",
