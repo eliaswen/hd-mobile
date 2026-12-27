@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Jackson 2.12's optional XML DOM serializer is outside the app's JSON bridge.
+-dontwarn org.w3c.dom.bootstrap.DOMImplementationRegistry

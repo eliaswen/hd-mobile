@@ -74,6 +74,7 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
@@ -93,6 +94,10 @@ rust {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // Tauri's Jackson 2.15 references BootstrapMethodError, absent before API 26.
+    // Keep databind and the org.json module on the same Android-compatible release line.
+    implementation(enforcedPlatform("com.fasterxml.jackson:jackson-bom:2.12.7.20240502"))
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")
