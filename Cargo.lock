@@ -2040,8 +2040,8 @@ dependencies = [
 
 [[package]]
 name = "hd-patcher"
-version = "0.4.0"
-source = "git+https://github.com/eliaswen/hd-patcher?tag=0.4.0#277cdf92357b72bdadf030e9bf7964c0b537a0c9"
+version = "0.4.1"
+source = "git+https://github.com/eliaswen/hd-patcher?tag=0.4.1#9382a8063b9e28dbc6281886711feebfd0a65f58"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2057,8 +2057,8 @@ dependencies = [
 
 [[package]]
 name = "hd-server"
-version = "0.5.1"
-source = "git+https://github.com/eliaswen/hd-server?tag=0.5.1#cd4d3ebeabea1d6e546455aafb853402613f9a61"
+version = "0.5.2"
+source = "git+https://github.com/eliaswen/hd-server?tag=0.5.2#2bfeaa638d876631e92eb0530552416c39e26d48"
 dependencies = [
  "anyhow",
  "blake2",
@@ -3535,9 +3535,9 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "p12-keystore"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e3deca284d37ac9cda576fccec53919f8d7932c58af3f81ae4632e922c9bff7"
+checksum = "4c91f1fa51e9cd40afad7ff85909d028f6b34a50549404a7ece1acb692087a42"
 dependencies = [
  "cbc",
  "cms",
