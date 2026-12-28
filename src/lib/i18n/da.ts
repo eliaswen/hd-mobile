@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "Tjek nu",
   "settings.upToDate": "hd-mobile er opdateret.",
 
+  // Settings: telemetry
+  "telemetry.title": "Telemetri",
+  "telemetry.hint": "Støt udviklingen ved at lade telemetri være slået til.",
+  "telemetry.warningTitle": "Slå telemetri fra?",
+  "telemetry.warning": "Telemetri støtter udviklingen ved at give oplysninger, som hjælper med at forbedre hd-mobile. Ved at lade den være slået til hjælper du projektet videre. Er du sikker på, at du vil slå den fra?",
+  "telemetry.keep": "Behold telemetri slået til",
+  "telemetry.disable": "Slå telemetri fra",
+
   // Settings: backup
   "backup.title": "Sikkerhedskopi",
   "backup.warning": "Uden en sikkerhedskopi laver geninstallation af denne app en ny signeringsnøgle og en ny servernøgle: spillet skal så afinstalleres (hvorved dets lokale data går tabt) og patches igen, og serveren starter uden konti.",

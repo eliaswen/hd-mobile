@@ -13,6 +13,7 @@
   let savedStorage = $state<Storage>("file");
   let idleOn = $state(false);
   let idleMinutes = $state(30);
+  let settingsBusy = $state(false);
   let saved = $state<{ text: string; tone: string } | null>(null);
 
   onMount(async () => {
@@ -38,7 +39,8 @@
   }
 
   async function save() {
-    if (!form) return;
+    if (!form || settingsBusy || telemetryBusy) return;
+    settingsBusy = true;
     saved = null;
     const next: ServerSettings = {
       ...form,
@@ -54,10 +56,40 @@
       };
     } catch (e) {
       saved = { text: errorText(e), tone: "error" };
+    } finally {
+      settingsBusy = false;
     }
   }
 
   const levels: LogLevel[] = ["error", "warn", "info", "debug", "trace"];
+
+  // Telemetry is saved independently from the server form.
+  let telemetryDialog = $state<HTMLDialogElement | null>(null);
+  let telemetryBusy = $state(false);
+  let telemetryMessage = $state<{ text: string; tone: string } | null>(null);
+
+  function toggleTelemetry(enabled: boolean) {
+    if (enabled) void saveTelemetry(true);
+    else telemetryDialog?.showModal();
+  }
+
+  async function saveTelemetry(enabled: boolean) {
+    telemetryDialog?.close();
+    telemetryBusy = true;
+    telemetryMessage = null;
+    try {
+      await api.setTelemetry(enabled);
+      if (form) form.noTelemetry = !enabled;
+      telemetryMessage = {
+        text: app.server.state === "running" ? t("settings.savedRestart") : t("common.saved"),
+        tone: "ok",
+      };
+    } catch (e) {
+      telemetryMessage = { text: errorText(e), tone: "error" };
+    } finally {
+      telemetryBusy = false;
+    }
+  }
 
   // Updates
   let updateCheck = $state<boolean | null>(null);
@@ -264,7 +296,7 @@
         <input type="checkbox" bind:checked={form.devFriends} />
       </label>
     </details>
-    <button class="primary" onclick={save}>{t("common.save")}</button>
+    <button class="primary" onclick={save} disabled={telemetryBusy || settingsBusy || backupBusy}>{t("common.save")}</button>
   {/if}
   {#if saved}
     <div class="notice {saved.tone}">{saved.text}</div>
@@ -378,6 +410,28 @@
   {/if}
 </section>
 
+<section class="card">
+  <h2>{t("telemetry.title")}</h2>
+  {#if form}
+    <label class="toggle">
+      <span>{t("telemetry.title")}<br /><span class="small muted">{t("telemetry.hint")}</span></span>
+      <input
+        type="checkbox"
+        checked={!form.noTelemetry}
+        onchange={(event) => {
+          const enabled = event.currentTarget.checked;
+          event.currentTarget.checked = !form!.noTelemetry;
+          toggleTelemetry(enabled);
+        }}
+        disabled={telemetryBusy || settingsBusy || backupBusy}
+      />
+    </label>
+  {/if}
+  {#if telemetryMessage}
+    <div class="notice {telemetryMessage.tone}">{telemetryMessage.text}</div>
+  {/if}
+</section>
+
 <section class="card about">
   <h2>{t("about.title")}</h2>
   <p class="small">{t("about.text")}</p>
@@ -392,7 +446,51 @@
   </details>
 </section>
 
+<dialog bind:this={telemetryDialog} aria-labelledby="telemetry-title" aria-describedby="telemetry-warning">
+  <h2 id="telemetry-title">{t("telemetry.warningTitle")}</h2>
+  <p id="telemetry-warning">{t("telemetry.warning")}</p>
+  <div class="telemetry-actions">
+    <button class="danger" onclick={() => telemetryDialog?.close()}>{t("telemetry.keep")}</button>
+    <button class="telemetry-disable" onclick={() => saveTelemetry(false)}>{t("telemetry.disable")}</button>
+  </div>
+</dialog>
+
 <style>
+  dialog {
+    width: min(560px, calc(100vw - 2rem));
+    box-sizing: border-box;
+    padding: 2rem 1.5rem;
+    border: 2px solid var(--danger);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 30%);
+  }
+  @supports (height: 100dvh) {
+    dialog {
+      max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem);
+    }
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 65%);
+  }
+  #telemetry-warning {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    margin-block: 1.5rem 2rem;
+  }
+  .telemetry-actions {
+    display: grid;
+    gap: 0.75rem;
+  }
+  button.telemetry-disable {
+    background: #fff;
+    color: #222;
+    border-color: #ccc;
+  }
+
   .update-check {
     margin-top: 0.9rem;
   }

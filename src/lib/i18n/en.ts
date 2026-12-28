@@ -179,6 +179,14 @@ const en = {
   "settings.checkNow": "Check now",
   "settings.upToDate": "hd-mobile is up to date.",
 
+  // Settings: telemetry
+  "telemetry.title": "Telemetry",
+  "telemetry.hint": "Help development by keeping telemetry enabled.",
+  "telemetry.warningTitle": "Disable telemetry?",
+  "telemetry.warning": "Telemetry helps development by providing information that supports improvements to hd-mobile. Keeping it enabled helps the project improve. Are you sure you want to disable it?",
+  "telemetry.keep": "Keep telemetry on",
+  "telemetry.disable": "Disable telemetry",
+
   // Settings: backup
   "backup.title": "Backup",
   "backup.warning": "Without a backup, reinstalling this app creates a new signing key and a new server key: the game then has to be uninstalled (losing its local data) and patched again, and the server starts with no accounts.",

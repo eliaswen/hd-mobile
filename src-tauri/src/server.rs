@@ -335,6 +335,7 @@ pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Op
     // so only its own patcher's clients are expected.
     options.pinned_patcher_version = parse_version(crate::steps::PATCHER_VERSION);
     options.no_dump = !settings.captures;
+    options.no_telemetry = settings.no_telemetry;
     options.cash = settings.cash;
     options.diamonds = settings.diamonds;
     options.dev_friends = settings.dev_friends;
@@ -419,6 +420,9 @@ mod tests {
         assert!(options.extended_client_integration);
         assert!(options.pinned_patcher_version.is_some());
         assert!(options.no_dump);
+        assert!(!options.no_telemetry);
+        let opted_out = ServerSettings { no_telemetry: true, ..Default::default() };
+        assert!(server_options(&paths, &opted_out).no_telemetry);
         assert_eq!(options.cash, Some(500));
         assert!(options.dev_friends);
         assert!(options.eject_on_checksum_mismatch);

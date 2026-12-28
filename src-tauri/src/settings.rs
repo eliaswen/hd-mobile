@@ -101,6 +101,8 @@ pub struct ServerSettings {
     /// Record game connections (the server's captures). They grow with every
     /// session and are only useful for protocol research.
     pub captures: bool,
+    /// Opt out of telemetry that helps development.
+    pub no_telemetry: bool,
     pub log_level: LogLevel,
     /// Starting cash for new accounts; `None` keeps the server's default.
     pub cash: Option<u32>,
@@ -120,6 +122,7 @@ impl Default for ServerSettings {
             storage: Storage::File,
             idle_stop_minutes: None,
             captures: false,
+            no_telemetry: false,
             log_level: LogLevel::Info,
             cash: None,
             diamonds: None,
@@ -249,12 +252,21 @@ mod tests {
         let (parsed, _) =
             Settings::from_json(r#"{"version":1,"server":{"captures":true}}"#).unwrap();
         assert!(parsed.server.captures);
+        assert!(!parsed.server.no_telemetry);
         assert_eq!(parsed.server.log_level, LogLevel::Info);
         assert_eq!(parsed.server.idle_stop_minutes, None);
         assert_eq!(parsed.server.storage, Storage::File);
         assert!(parsed.server.kick_on_desync);
         assert_eq!(parsed.setup, SetupRecords::default());
         assert!(parsed.updates.check);
+    }
+
+    #[test]
+    fn telemetry_opt_out_round_trips() {
+        let mut settings = Settings::default();
+        settings.server.no_telemetry = true;
+        let (parsed, _) = Settings::from_json(&settings.to_json().unwrap()).unwrap();
+        assert!(parsed.server.no_telemetry);
     }
 
     #[test]

@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "立即检查",
   "settings.upToDate": "hd-mobile 已是最新版本。",
 
+  // Settings: telemetry
+  "telemetry.title": "遥测",
+  "telemetry.hint": "保持遥测开启，帮助项目开发。",
+  "telemetry.warningTitle": "关闭遥测？",
+  "telemetry.warning": "遥测通过提供有助于改进 hd-mobile 的信息来支持开发。保持开启可以帮助项目不断完善。你确定要关闭吗？",
+  "telemetry.keep": "保持遥测开启",
+  "telemetry.disable": "关闭遥测",
+
   // Settings: backup
   "backup.title": "备份",
   "backup.warning": "没有备份的情况下，重新安装本应用会生成新的签名密钥和新的服务器密钥：此时游戏必须卸载（丢失其本地数据）并重新修补，服务器也会从零账号开始。",

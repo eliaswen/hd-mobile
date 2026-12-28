@@ -434,6 +434,14 @@ pub fn update_settings(state: State<'_, App>, server: ServerSettings) -> CmdResu
     Ok(server)
 }
 
+/// Save telemetry independently of unsaved server form edits.
+#[tauri::command]
+pub fn set_telemetry(state: State<'_, App>, enabled: bool) -> CmdResult<()> {
+    state
+        .update(|s| s.server.no_telemetry = !enabled)
+        .map_err(|e| fail("settings", e))
+}
+
 /// Whether the app looks for updates when it starts.
 #[tauri::command]
 pub fn get_update_check(state: State<'_, App>) -> bool {

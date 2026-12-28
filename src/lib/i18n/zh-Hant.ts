@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "立即檢查",
   "settings.upToDate": "hd-mobile 已是最新版本。",
 
+  // Settings: telemetry
+  "telemetry.title": "遙測",
+  "telemetry.hint": "保持遙測開啟，協助專案開發。",
+  "telemetry.warningTitle": "關閉遙測？",
+  "telemetry.warning": "遙測透過提供有助於改善 hd-mobile 的資訊來支援開發。保持開啟可以協助專案持續進步。你確定要關閉嗎？",
+  "telemetry.keep": "保持遙測開啟",
+  "telemetry.disable": "關閉遙測",
+
   // Settings: backup
   "backup.title": "備份",
   "backup.warning": "沒有備份的話，重新安裝本應用程式會產生新的簽署金鑰與新的伺服器金鑰：遊戲必須解除安裝（遺失其本機資料）並重新修補，伺服器也會從沒有任何帳號開始。",

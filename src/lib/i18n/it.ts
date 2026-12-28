@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "Controlla ora",
   "settings.upToDate": "hd-mobile è aggiornato.",
 
+  // Settings: telemetry
+  "telemetry.title": "Telemetria",
+  "telemetry.hint": "Aiuta lo sviluppo mantenendo attiva la telemetria.",
+  "telemetry.warningTitle": "Disattivare la telemetria?",
+  "telemetry.warning": "La telemetria aiuta lo sviluppo fornendo informazioni utili per migliorare hd-mobile. Mantenerla attiva aiuta il progetto a crescere. Vuoi davvero disattivarla?",
+  "telemetry.keep": "Mantieni attiva la telemetria",
+  "telemetry.disable": "Disattiva la telemetria",
+
   // Settings: backup
   "backup.title": "Backup",
   "backup.warning": "Senza un backup, reinstallare questa app crea una nuova chiave di firma e una nuova chiave del server: il gioco va quindi disinstallato (perdendo i dati locali) e patchato di nuovo, e il server parte senza account.",

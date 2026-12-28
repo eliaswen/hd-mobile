@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "今すぐ確認",
   "settings.upToDate": "hd-mobile は最新です。",
 
+  // Settings: telemetry
+  "telemetry.title": "テレメトリ",
+  "telemetry.hint": "テレメトリを有効にして開発にご協力ください。",
+  "telemetry.warningTitle": "テレメトリを無効にしますか？",
+  "telemetry.warning": "テレメトリは、hd-mobile の改善に役立つ情報を提供することで開発を支えています。有効にしておくことで、プロジェクトの発展に協力できます。本当に無効にしますか？",
+  "telemetry.keep": "テレメトリを有効のままにする",
+  "telemetry.disable": "テレメトリを無効にする",
+
   // Settings: backup
   "backup.title": "バックアップ",
   "backup.warning": "バックアップがないと、このアプリを再インストールした際に新しい署名キーと新しいサーバーキーが作成されます。その場合、ゲームはアンインストール（ローカルデータが失われます）してから再度パッチを適用する必要があり、サーバーはアカウントなしで始まります。",

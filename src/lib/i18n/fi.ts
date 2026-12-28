@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "Tarkista nyt",
   "settings.upToDate": "hd-mobile on ajan tasalla.",
 
+  // Settings: telemetry
+  "telemetry.title": "Telemetria",
+  "telemetry.hint": "Tue kehitystä pitämällä telemetria käytössä.",
+  "telemetry.warningTitle": "Poistetaanko telemetria käytöstä?",
+  "telemetry.warning": "Telemetria tukee kehitystä antamalla tietoja, jotka auttavat parantamaan hd-mobilea. Pitämällä sen käytössä autat projektia kehittymään. Haluatko varmasti poistaa sen käytöstä?",
+  "telemetry.keep": "Pidä telemetria käytössä",
+  "telemetry.disable": "Poista telemetria käytöstä",
+
   // Settings: backup
   "backup.title": "Varmuuskopio",
   "backup.warning": "Ilman varmuuskopiota tämän sovelluksen uudelleenasennus luo uuden allekirjoitusavaimen ja uuden palvelinavaimen: peli täytyy silloin poistaa (jolloin sen paikalliset tiedot katoavat) ja patchata uudelleen, ja palvelin käynnistyy ilman tilejä.",

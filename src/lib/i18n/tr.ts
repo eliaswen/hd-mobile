@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "Şimdi kontrol et",
   "settings.upToDate": "hd-mobile güncel.",
 
+  // Settings: telemetry
+  "telemetry.title": "Telemetri",
+  "telemetry.hint": "Telemetriyi açık tutarak geliştirmeye destek olun.",
+  "telemetry.warningTitle": "Telemetri kapatılsın mı?",
+  "telemetry.warning": "Telemetri, hd-mobile uygulamasını iyileştirmeye yardımcı bilgiler sağlayarak geliştirmeyi destekler. Açık tutmanız projenin gelişmesine yardımcı olur. Kapatmak istediğinizden emin misiniz?",
+  "telemetry.keep": "Telemetriyi açık tut",
+  "telemetry.disable": "Telemetriyi kapat",
+
   // Settings: backup
   "backup.title": "Yedek",
   "backup.warning": "Yedek yoksa bu uygulamayı yeniden kurmak yeni bir imza anahtarı ve yeni bir sunucu anahtarı oluşturur: oyunun kaldırılıp (yerel verilerinin kaybıyla) yeniden yamalanması gerekir ve sunucu hesapsız başlar.",

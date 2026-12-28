@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "Periksa sekarang",
   "settings.upToDate": "hd-mobile sudah versi terbaru.",
 
+  // Settings: telemetry
+  "telemetry.title": "Telemetri",
+  "telemetry.hint": "Bantu pengembangan dengan tetap mengaktifkan telemetri.",
+  "telemetry.warningTitle": "Nonaktifkan telemetri?",
+  "telemetry.warning": "Telemetri membantu pengembangan dengan memberikan informasi yang mendukung peningkatan hd-mobile. Membiarkannya aktif membantu proyek ini berkembang. Yakin ingin menonaktifkannya?",
+  "telemetry.keep": "Tetap aktifkan telemetri",
+  "telemetry.disable": "Nonaktifkan telemetri",
+
   // Settings: backup
   "backup.title": "Cadangan",
   "backup.warning": "Tanpa cadangan, memasang ulang aplikasi ini membuat kunci tanda tangan baru dan kunci server baru: game lalu harus dicopot (data lokalnya hilang) dan di-patch lagi, dan server mulai tanpa akun.",

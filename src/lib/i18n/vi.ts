@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "Kiểm tra ngay",
   "settings.upToDate": "hd-mobile đã là bản mới nhất.",
 
+  // Settings: telemetry
+  "telemetry.title": "Dữ liệu đo từ xa",
+  "telemetry.hint": "Hỗ trợ phát triển bằng cách bật dữ liệu đo từ xa.",
+  "telemetry.warningTitle": "Tắt dữ liệu đo từ xa?",
+  "telemetry.warning": "Dữ liệu đo từ xa hỗ trợ phát triển bằng cách cung cấp thông tin giúp cải thiện hd-mobile. Giữ tính năng này bật giúp dự án phát triển. Bạn có chắc muốn tắt không?",
+  "telemetry.keep": "Tiếp tục bật dữ liệu đo từ xa",
+  "telemetry.disable": "Tắt dữ liệu đo từ xa",
+
   // Settings: backup
   "backup.title": "Sao lưu",
   "backup.warning": "Không có bản sao lưu thì khi cài lại ứng dụng này sẽ tạo khóa ký mới và khóa máy chủ mới: game khi đó phải được gỡ cài đặt (mất dữ liệu cục bộ) và vá lại, còn máy chủ bắt đầu với không có tài khoản nào.",

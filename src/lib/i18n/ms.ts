@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "Semak sekarang",
   "settings.upToDate": "hd-mobile sudah terkini.",
 
+  // Settings: telemetry
+  "telemetry.title": "Telemetri",
+  "telemetry.hint": "Bantu pembangunan dengan membiarkan telemetri diaktifkan.",
+  "telemetry.warningTitle": "Nyahaktifkan telemetri?",
+  "telemetry.warning": "Telemetri membantu pembangunan dengan memberikan maklumat yang menyokong penambahbaikan hd-mobile. Membiarkannya diaktifkan membantu projek ini berkembang. Adakah anda pasti mahu menyahaktifkannya?",
+  "telemetry.keep": "Kekalkan telemetri diaktifkan",
+  "telemetry.disable": "Nyahaktifkan telemetri",
+
   // Settings: backup
   "backup.title": "Sandaran",
   "backup.warning": "Tanpa sandaran, memasang semula apl ini mencipta kunci tandatangan baharu dan kunci pelayan baharu: permainan kemudian perlu dinyahpasang (kehilangan data tempatannya) dan ditampal semula, dan pelayan bermula tanpa akaun.",

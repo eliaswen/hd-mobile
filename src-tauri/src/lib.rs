@@ -77,6 +77,7 @@ pub fn run() {
             commands::server_status,
             commands::get_settings,
             commands::update_settings,
+            commands::set_telemetry,
             commands::get_update_check,
             commands::set_update_check,
             commands::check_update,

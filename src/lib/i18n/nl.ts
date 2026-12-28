@@ -176,6 +176,14 @@ const messages: Messages = {
   "settings.checkNow": "Nu controleren",
   "settings.upToDate": "hd-mobile is up-to-date.",
 
+  // Settings: telemetry
+  "telemetry.title": "Telemetrie",
+  "telemetry.hint": "Help de ontwikkeling door telemetrie ingeschakeld te houden.",
+  "telemetry.warningTitle": "Telemetrie uitschakelen?",
+  "telemetry.warning": "Telemetrie helpt de ontwikkeling met informatie die gebruikt kan worden om hd-mobile te verbeteren. Door telemetrie ingeschakeld te houden, help je het project vooruit. Weet je zeker dat je dit wilt uitschakelen?",
+  "telemetry.keep": "Telemetrie ingeschakeld houden",
+  "telemetry.disable": "Telemetrie uitschakelen",
+
   // Settings: backup
   "backup.title": "Back-up",
   "backup.warning": "Zonder back-up maakt het opnieuw installeren van deze app een nieuwe ondertekeningssleutel en een nieuwe serversleutel aan: het spel moet dan worden verwijderd (waarbij de lokale gegevens verloren gaan) en opnieuw worden gepatcht, en de server start zonder accounts.",

@@ -107,6 +107,7 @@ export interface ServerSettings {
   storage: Storage;
   idleStopMinutes: number | null;
   captures: boolean;
+  noTelemetry: boolean;
   logLevel: LogLevel;
   cash: number | null;
   diamonds: number | null;
@@ -218,6 +219,7 @@ export const api = {
   serverStop: () => invoke<void>("server_stop"),
   launchGame: () => invoke<void>("launch_game"),
   serverStatus: () => invoke<ServerStatus>("server_status"),
+  setTelemetry: (enabled: boolean) => invoke<void>("set_telemetry", { enabled }),
   getSettings: () => invoke<ServerSettings>("get_settings"),
   updateSettings: (server: ServerSettings) => invoke<ServerSettings>("update_settings", { server }),
   getUpdateCheck: () => invoke<boolean>("get_update_check"),
