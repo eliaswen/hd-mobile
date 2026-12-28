@@ -2008,7 +2008,7 @@ dependencies = [
 
 [[package]]
 name = "hd-mobile"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "age",
  "android_log-sys",
