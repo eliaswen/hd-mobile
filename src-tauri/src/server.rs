@@ -331,6 +331,8 @@ pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Op
     // One player per phone: every login plays the same farm, also after the
     // game was reinstalled and lost its saved ID and token.
     options.hd_mobile = true;
+    // Shown in the server's in-game notices and sent with telemetry.
+    options.hd_mobile_version = Some(crate::steps::APP_VERSION.into());
     // This app patches the game itself, and setup runs again after an update,
     // so only its own patcher's clients are expected.
     options.pinned_patcher_version = parse_version(crate::steps::PATCHER_VERSION);
@@ -417,6 +419,7 @@ mod tests {
         assert_eq!(options.game_listen, "127.0.0.1:9339");
         assert_eq!(options.http_listen, "127.0.0.1:8080");
         assert!(options.hd_mobile);
+        assert_eq!(options.hd_mobile_version.as_deref(), Some(crate::steps::APP_VERSION));
         assert!(options.extended_client_integration);
         assert!(options.pinned_patcher_version.is_some());
         assert!(options.no_dump);
