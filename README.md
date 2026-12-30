@@ -61,11 +61,27 @@ message asking for the update.
 
 **Updates.** When it starts, the app asks GitHub for the latest release and
 shows a newer one on Home and in Settings → Updates. *Download and install*
-downloads the APK, checks it against the SHA-256 GitHub lists for it and
-hands it to Android's installer; stop the server first, and open the app again
-afterwards. *View on GitHub* opens the release page instead. Turn *Check for
-updates* off in Settings → Updates to stop the automatic check; *Check now*
-still works.
+chooses the APK for the architecture currently running hd-mobile (ARM64,
+ARMv7 or x86_64). When a matching `.delta` patch is available, it downloads
+only that patch and reconstructs the new signed APK from the installed app.
+The patch and reconstructed APK are checked against GitHub's SHA-256 digests
+before installation. If the patch cannot be used or fails, the app downloads
+the full APK for its architecture; releases without that APK use the universal
+one. The button shows the planned download size; a fallback can be larger.
+Stop the server first, and open the app again afterwards. *View on GitHub*
+opens the release page instead. Turn *Check for updates* off in Settings →
+Updates to stop the automatic check; *Check now* still works.
+
+Each release keeps `hd-mobile-<version>.apk` as the universal download and also
+provides `-arm64-v8a.apk`, `-armeabi-v7a.apk` and `-x86_64.apk` versions. All
+four are standalone installable APKs. **`.delta` files are update data for the
+app, not APKs to install manually.**
+
+Delta updates require an installed version containing this updater. The first
+upgrade to that version still downloads a full APK. Patches cover the previous
+published release's universal and matching architecture APKs; older, modified
+or split installations receive a full APK. Patching reduces network transfer,
+but still requires temporary space for the patch and complete new APK.
 
 **After every update of hd-mobile, setup has to run again**: the app generates
 the resources and patches and installs the game again. Your farm is kept. The
@@ -178,7 +194,10 @@ npm run tauri -- android build --apk --target aarch64 --target armv7 --target x8
 
 The universal APK is written to
 `src-tauri/gen/android/app/build/outputs/apk/universal/release/`. Without a
-release key (below) it is unsigned. For UI work, `npm run tauri dev` runs the
+release key (below) it is unsigned. To also build the three standalone APKs,
+run the same command with `--split-per-abi`; their output directories are
+`arm64/release/`, `arm/release/` and `x86_64/release/` beside `universal/release/`.
+For UI work, `npm run tauri dev` runs the
 app on the desktop, where the Android-only actions report "This only works on
 Android".
 
@@ -187,6 +206,8 @@ Tests and checks:
 ```sh
 cargo test --workspace
 cargo clippy --workspace --all-targets
+cargo build --package hd-apk-delta --locked
+PATH="$PWD/target/debug:$PATH" python3 -m unittest discover -s scripts -p 'test_*.py'
 npm run check
 npm run lint
 npm test
@@ -237,6 +258,32 @@ keyPassword=...
 This key signs hd-mobile itself. The key the app signs the *game* with is
 different: it is created on the phone and lives only in the app's storage
 and your backups.
+
+## Release update artifacts
+
+CI builds both universal and per-architecture APKs with the same package,
+version and signing key. It downloads the previous stable release's APKs and
+uses the workspace's `hd-apk-delta` tool to generate BSDIFF40 patches. Every
+patch is applied locally and must reproduce the new signed APK byte for byte.
+Patches saving less than 10% over the corresponding full APK are omitted.
+
+A patch is named
+`hd-mobile-<new-version>-<abi>-from-<source-sha256>.delta`. The source digest
+identifies the exact installed APK, including whether it was universal or
+specific to an architecture. The updater gets the patch and target APK digests
+from GitHub's release assets; it does not trust a version number alone.
+
+To reproduce delta generation with downloaded previous-release APKs in
+`previous/` and the four new signed APKs in `dist/`:
+
+```sh
+cargo build --package hd-apk-delta --release --locked
+PATH="$PWD/target/release:$PATH" python3 scripts/release_deltas.py previous dist <version>
+```
+
+A release always includes full APKs, even if no useful delta can be generated.
+Checksum files cover APKs and deltas. Release notes explain which files users
+can install and which files the updater handles automatically.
 
 ## AI Usage
 
