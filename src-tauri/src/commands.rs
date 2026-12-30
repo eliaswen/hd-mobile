@@ -381,16 +381,21 @@ pub async fn game_status(state: State<'_, App>) -> CmdResult<GameView> {
 
 #[tauri::command]
 pub async fn server_start(state: State<'_, App>, notification: NotificationText) -> CmdResult<()> {
+    if start_server(&state, notification).await? {
+        launch_game(state).await?;
+    }
+    Ok(())
+}
+
+async fn start_server(state: &App, notification: NotificationText) -> CmdResult<bool> {
+    let _busy = state.begin("Start server").map_err(|e| fail("start", e))?;
     let settings = state.settings();
     let patched_key = settings.setup.patch.as_ref().map(|p| p.server_key.clone());
     state
         .server
         .start(&state.paths, &settings.server, patched_key.as_deref(), notification, state.idle_limit())
         .await?;
-    if settings.server.launch_game {
-        launch_game(state).await?;
-    }
-    Ok(())
+    Ok(settings.server.launch_game)
 }
 
 #[tauri::command]
@@ -740,4 +745,22 @@ pub async fn backup_import(state: State<'_, App>, passphrase: Option<String>) ->
 #[tauri::command]
 pub fn backup_discard(state: State<'_, App>) {
     let _ = std::fs::remove_file(state.paths.pending_import());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn start_is_busy_during_backup_and_restore() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = crate::paths::Paths::new(dir.path(), dir.path().join("cache"));
+        let (logs, control) = crate::logging::init(Default::default());
+        let app = App::new(paths, Arc::new(crate::platform::Desktop), logs, control);
+        for task in ["Backup", "Restore"] {
+            let _guard = app.begin(task).unwrap();
+            let error = start_server(&app, NotificationText::default()).await.unwrap_err();
+            assert_eq!(error.message, Some(Message::Busy));
+        }
+    }
 }
