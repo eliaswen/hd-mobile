@@ -1,4 +1,5 @@
 .gradle
+/.tauri/
 build
 /local.properties
 *.iml
