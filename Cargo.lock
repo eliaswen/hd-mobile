@@ -2044,8 +2044,8 @@ dependencies = [
 
 [[package]]
 name = "hd-dumper"
-version = "0.3.0"
-source = "git+https://github.com/eliaswen/hd-dumper?tag=0.3.0#a047756944a3435346477a928c8a8ec398a0d201"
+version = "0.4.0"
+source = "git+https://github.com/eliaswen/hd-dumper?tag=0.4.0#423a9ff075254f86ac7969a2f52686f2df41cf39"
 dependencies = [
  "anyhow",
  "clap",
@@ -2110,8 +2110,8 @@ dependencies = [
 
 [[package]]
 name = "hd-server"
-version = "0.5.2"
-source = "git+https://github.com/eliaswen/hd-server?tag=0.5.2#2bfeaa638d876631e92eb0530552416c39e26d48"
+version = "0.5.3"
+source = "git+https://github.com/eliaswen/hd-server?tag=0.5.3#10af96bf1a4306e0ab641100bf3cf5e29240f3b6"
 dependencies = [
  "anyhow",
  "blake2",
