@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="signing.p12" />
+        <include domain="file" path="signing.password" />
+        <include domain="file" path="server/dumps/server-key.bin" />
+        <include domain="file" path="settings.json" />
+        <include domain="file" path="server/data" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="signing.p12" />
+        <include domain="file" path="signing.password" />
+        <include domain="file" path="server/dumps/server-key.bin" />
+        <include domain="file" path="settings.json" />
+        <include domain="file" path="server/data" />
+    </device-transfer>
+</data-extraction-rules>
