@@ -50,6 +50,7 @@ pub fn run() {
             #[cfg(not(target_os = "android"))]
             let platform: Arc<dyn Platform> = Arc::new(platform::Desktop);
 
+            backup::recover_accounts(&paths)?;
             update::clean(&paths);
             let state = App::new(paths, platform, Arc::clone(&logs), log_control);
             forward_events(handle, &state);

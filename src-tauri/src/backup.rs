@@ -6,7 +6,7 @@
 //! files in. Resources and APKs are not included: they come from the APK.
 
 use std::collections::BTreeMap;
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Read, Seek, Write};
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -17,6 +17,34 @@ use crate::paths::Paths;
 use crate::settings::{Settings, write_atomic};
 
 pub const FORMAT: u32 = 1;
+const MAX_BYTES: u64 = 512 << 20;
+
+fn copy_limited(input: impl Read, mut output: impl Write, limit: u64) -> Result<u64> {
+    let size = std::io::copy(&mut input.take(limit + 1), &mut output)?;
+    if size > limit {
+        bail!(Message::BackupTooLarge);
+    }
+    Ok(size)
+}
+
+/// Providers may return a pipe with no useful length. Stream to a temporary
+/// file so an oversized pick cannot exhaust memory or replace a good import.
+pub fn stage_import(file: std::fs::File, paths: &Paths) -> Result<bool> {
+    if file.metadata().is_ok_and(|info| info.len() > MAX_BYTES) {
+        bail!(Message::BackupTooLarge);
+    }
+    std::fs::create_dir_all(&paths.cache)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(&paths.cache)?;
+    let size = copy_limited(file, &mut tmp, MAX_BYTES).context("reading the backup")?;
+    let mut header = [0; AGE_MAGIC.len()];
+    if size >= header.len() as u64 {
+        tmp.rewind()?;
+        tmp.read_exact(&mut header)?;
+    }
+    tmp.persist(paths.pending_import())?;
+    Ok(is_encrypted(&header))
+}
+
 const AGE_MAGIC: &[u8] = b"age-encryption.org/v1";
 
 const SETTINGS: &str = "settings.json";
@@ -167,6 +195,7 @@ pub fn read(data: &[u8], passphrase: Option<&str>) -> Result<Restore> {
     }
     let wrapper = wrapper_folder(&names);
     let mut entries = BTreeMap::new();
+    let mut remaining = MAX_BYTES;
     for index in 0..zip.len() {
         let mut file = zip.by_index(index)?;
         if file.is_dir() {
@@ -186,7 +215,7 @@ pub fn read(data: &[u8], passphrase: Option<&str>) -> Result<Restore> {
             bail!("the backup has an unexpected entry: {name}");
         }
         let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
+        remaining -= copy_limited(&mut file, &mut bytes, remaining)?;
         entries.insert(name, bytes);
     }
     let manifest: Manifest = serde_json::from_slice(
@@ -226,6 +255,21 @@ pub fn read(data: &[u8], passphrase: Option<&str>) -> Result<Restore> {
     })
 }
 
+/// A crash between renames leaves only the previous accounts and staging.
+/// Once the live directory is present again, it wins over either leftover.
+pub fn recover_accounts(paths: &Paths) -> Result<()> {
+    let live = paths.accounts_dir();
+    let old = live.with_file_name("accounts.old");
+    if old.try_exists()? {
+        if live.is_dir() {
+            remove_dir_if_exists(&old)?;
+        } else {
+            std::fs::rename(&old, &live).context("recovering the previous accounts")?;
+        }
+    }
+    remove_dir_if_exists(&live.with_file_name("accounts.restore"))
+}
+
 impl Restore {
     /// Replace the current files with the archive's. Files the archive does
     /// not have (e.g. no keystore yet) are left alone, except the accounts,
@@ -234,7 +278,7 @@ impl Restore {
         // Stage the accounts first, so a failure leaves the current ones.
         let accounts = paths.accounts_dir();
         let staged = accounts.with_file_name("accounts.restore");
-        remove_dir_if_exists(&staged)?;
+        recover_accounts(paths)?;
         std::fs::create_dir_all(&staged).with_context(|| format!("creating {}", staged.display()))?;
         for (name, data) in &self.entries {
             if let Some(relative) = name.strip_prefix(ACCOUNTS) {
@@ -255,11 +299,13 @@ impl Restore {
             }
         }
         let old = accounts.with_file_name("accounts.old");
-        remove_dir_if_exists(&old)?;
-        if accounts.exists() {
+        if accounts.try_exists()? {
             std::fs::rename(&accounts, &old).context("moving the current accounts aside")?;
         }
-        std::fs::rename(&staged, &accounts).context("moving the restored accounts in")?;
+        if let Err(error) = std::fs::rename(&staged, &accounts) {
+            recover_accounts(paths)?;
+            return Err(error).context("moving the restored accounts in");
+        }
         remove_dir_if_exists(&old)?;
         self.settings.save(&paths.settings())?;
         Ok(self.settings)
@@ -340,6 +386,48 @@ mod tests {
 
     fn wipe(paths: &Paths) {
         std::fs::remove_dir_all(&paths.files).unwrap();
+    }
+
+    #[test]
+    fn interrupted_swap_recovers_only_when_live_accounts_are_missing() {
+        let (_dir, paths) = setup();
+        let live = paths.accounts_dir();
+        let old = live.with_file_name("accounts.old");
+        let staged = live.with_file_name("accounts.restore");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("farm"), b"original").unwrap();
+        std::fs::create_dir_all(&staged).unwrap();
+        recover_accounts(&paths).unwrap();
+        assert_eq!(std::fs::read(live.join("farm")).unwrap(), b"original");
+        assert!(!staged.exists());
+
+        std::fs::rename(&live, &old).unwrap();
+        std::fs::create_dir(&live).unwrap();
+        std::fs::write(live.join("farm"), b"restored").unwrap();
+        recover_accounts(&paths).unwrap();
+        assert_eq!(std::fs::read(live.join("farm")).unwrap(), b"restored");
+        assert!(!old.exists());
+    }
+
+    #[test]
+    fn unknown_length_input_stops_at_limit_plus_one() {
+        let mut input = Cursor::new([0; 100]);
+        let error = copy_limited(&mut input, std::io::sink(), 10).unwrap_err();
+        assert_eq!(error.downcast_ref::<Message>(), Some(&Message::BackupTooLarge));
+        assert_eq!(input.position(), 11);
+        assert_eq!(copy_limited(&[0; 10][..], std::io::sink(), 10).unwrap(), 10);
+    }
+
+    #[test]
+    fn oversized_pick_preserves_the_pending_import() {
+        let (dir, paths) = setup();
+        let source = dir.path().join("picked");
+        std::fs::write(&source, AGE_MAGIC).unwrap();
+        assert!(stage_import(std::fs::File::open(&source).unwrap(), &paths).unwrap());
+        std::fs::File::create(&source).unwrap().set_len(MAX_BYTES + 1).unwrap();
+        let error = stage_import(std::fs::File::open(source).unwrap(), &paths).unwrap_err();
+        assert_eq!(error.downcast_ref::<Message>(), Some(&Message::BackupTooLarge));
+        assert_eq!(std::fs::read(paths.pending_import()).unwrap(), AGE_MAGIC);
     }
 
     #[test]

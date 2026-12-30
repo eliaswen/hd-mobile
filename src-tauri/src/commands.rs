@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
@@ -701,19 +701,13 @@ pub async fn backup_pick<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -
     let Some(picked) = picked else {
         return Ok(BackupPick::Cancelled);
     };
-    let dest = state.paths.pending_import();
+    let paths = state.paths.clone();
     let fs_app = app.clone();
     let encrypted = blocking(move || {
         let mut options = OpenOptions::new();
         options.read(true);
-        let mut file = fs_app.fs().open(picked, options).context("opening the backup")?;
-        let mut data = Vec::new();
-        std::io::Read::read_to_end(&mut file, &mut data).context("reading the backup")?;
-        if data.len() > 512 << 20 {
-            bail!(Message::BackupTooLarge);
-        }
-        crate::settings::write_atomic(&dest, &data)?;
-        Ok(backup::is_encrypted(&data))
+        let file = fs_app.fs().open(picked, options).context("opening the backup")?;
+        backup::stage_import(file, &paths)
     })
     .await
     .map_err(|e| fail("restore", e))?;
