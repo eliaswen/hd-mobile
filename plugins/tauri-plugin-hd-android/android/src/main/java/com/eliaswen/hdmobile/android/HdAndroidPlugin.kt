@@ -58,6 +58,16 @@ class ServiceArgs {
 class HdAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
+    fun installedApk(invoke: Invoke) {
+        val info = activity.applicationInfo
+        val result = JSObject()
+        if (info.splitSourceDirs.isNullOrEmpty()) {
+            result.put("name", info.sourceDir)
+        }
+        invoke.resolve(result)
+    }
+
+    @Command
     fun supportedAbis(invoke: Invoke) {
         val abis = JSArray()
         Build.SUPPORTED_ABIS.forEach { abis.put(it) }

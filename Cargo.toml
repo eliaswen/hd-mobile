@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["src-tauri", "plugins/tauri-plugin-hd-android"]
+members = ["src-tauri", "plugins/tauri-plugin-hd-android", "tools/apk-delta"]
+default-members = ["src-tauri", "plugins/tauri-plugin-hd-android"]
 
 [workspace.package]
 edition = "2024"

@@ -464,7 +464,14 @@ pub async fn check_update(state: State<'_, App>, automatic: bool) -> CmdResult<O
     if automatic && (state.settings_error.is_some() || !state.settings().updates.check) {
         return Ok(None);
     }
-    let found = blocking(update::check).await.map_err(|e| fail("update check", e))?;
+    let platform = Arc::clone(&state.platform);
+    let found = blocking(move || {
+        let source = platform.installed_apk().unwrap_or_else(|error| {
+            tracing::warn!(%error, "could not locate installed APK; using full updates");
+            None
+        });
+        update::check(source.as_deref())
+    }).await.map_err(|e| fail("update check", e))?;
     match &found {
         Some(release) => tracing::info!(version = %release.version, "an update is available"),
         None => tracing::info!("hd-mobile is up to date"),

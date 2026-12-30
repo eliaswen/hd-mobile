@@ -11,6 +11,10 @@ pub use tauri_plugin_hd_android::{DeviceInfo, InstallStatus, PackageInfo};
 
 pub trait Platform: Send + Sync + 'static {
     fn is_android(&self) -> bool;
+    /// The installed, single-file hd-mobile APK; split installs use full updates.
+    fn installed_apk(&self) -> Result<Option<std::path::PathBuf>> {
+        Ok(None)
+    }
     /// `Build.SUPPORTED_ABIS`, most preferred first.
     fn supported_abis(&self) -> Result<Vec<String>>;
     /// The device's maker and system version.
@@ -171,6 +175,9 @@ mod android {
     impl Platform for Android {
         fn is_android(&self) -> bool {
             true
+        }
+        fn installed_apk(&self) -> Result<Option<std::path::PathBuf>> {
+            self.plugin().installed_apk().map(|p| p.map(Into::into)).map_err(err("reading this app's APK path"))
         }
         fn supported_abis(&self) -> Result<Vec<String>> {
             self.plugin().supported_abis().map_err(err("reading the device ABIs"))

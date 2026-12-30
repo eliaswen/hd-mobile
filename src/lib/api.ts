@@ -121,7 +121,7 @@ export interface Release {
   version: string;
   url: string;
   /** Null when the app cannot install it itself. */
-  apk: { size: number } | null;
+  apk: { size: number; downloadSize: number } | null;
 }
 
 export type UpdateOutcome =

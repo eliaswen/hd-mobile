@@ -54,7 +54,7 @@
     <div class="row">
       {#if installable}
         <button class="primary" onclick={() => app.installUpdate()} disabled={app.updating || running}>
-          {app.updating ? t("update.updating") : t("update.install", { size: formatBytes(installable.size) })}
+          {app.updating ? t("update.updating") : t("update.install", { size: formatBytes(installable.downloadSize) })}
         </button>
       {/if}
       {#if app.updating}

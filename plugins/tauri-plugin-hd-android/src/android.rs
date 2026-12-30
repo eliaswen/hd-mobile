@@ -67,6 +67,10 @@ struct Session {
 type Ignored = serde::de::IgnoredAny;
 
 impl<R: Runtime> HdAndroid<R> {
+    pub fn installed_apk(&self) -> Result<Option<String>> {
+        Ok(self.0.run_mobile_plugin::<Name>("installedApk", Empty {})?.name)
+    }
+
     /// `Build.SUPPORTED_ABIS`, most preferred first.
     pub fn supported_abis(&self) -> Result<Vec<String>> {
         Ok(self.0.run_mobile_plugin::<Abis>("supportedAbis", Empty {})?.abis)
