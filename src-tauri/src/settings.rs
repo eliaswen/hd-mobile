@@ -5,6 +5,7 @@
 //! a later schema change only needs a new step in [`MIGRATIONS`]. A file from
 //! a newer app is refused rather than overwritten.
 
+use std::io::Write;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
@@ -225,12 +226,14 @@ pub fn migrate(mut value: Value, migrations: &[Migration]) -> Result<(Value, boo
 
 /// Write `data` to `path` through a temporary sibling and a rename.
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
-    }
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, data).with_context(|| format!("writing {}", tmp.display()))?;
-    std::fs::rename(&tmp, path).with_context(|| format!("replacing {}", path.display()))?;
+    let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    tmp.write_all(data).with_context(|| format!("writing {}", path.display()))?;
+    tmp.as_file().sync_all().with_context(|| format!("syncing {}", path.display()))?;
+    tmp.persist(path).with_context(|| format!("replacing {}", path.display()))?;
+    #[cfg(unix)]
+    std::fs::File::open(dir)?.sync_all().with_context(|| format!("syncing {}", dir.display()))?;
     Ok(())
 }
 
@@ -336,6 +339,15 @@ mod tests {
         let steps: &[Migration] = &[broken];
         let error = migrate(json!({"version":1}), steps).unwrap_err();
         assert!(format!("{error:#}").contains("from version 1"));
+    }
+
+    #[test]
+    fn failed_rename_leaves_no_temporary_password() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("signing.password");
+        std::fs::create_dir(&path).unwrap();
+        assert!(write_atomic(&path, b"private").is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 
     #[test]

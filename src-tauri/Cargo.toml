@@ -26,6 +26,7 @@ hd-dumper = { git = "https://github.com/eliaswen/hd-dumper", tag = "0.4.0" }
 hd-server = { git = "https://github.com/eliaswen/hd-server", tag = "0.5.3" }
 
 anyhow = "1"
+tempfile = "3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
@@ -55,5 +56,4 @@ objc2-foundation = "0.3"
 sysinfo = "0.40.5"
 
 [dev-dependencies]
-tempfile = "3"
 tokio = { version = "1", features = ["sync", "time", "macros", "rt", "rt-multi-thread", "test-util"] }
