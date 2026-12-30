@@ -58,6 +58,11 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --locked
 
+      - name: Test release delta generation
+        run: |
+          cargo build --package hd-apk-delta --locked
+          PATH="$PWD/target/debug:$PATH" python3 -m unittest discover -s scripts -p 'test_*.py'
+
       - name: Run clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
@@ -109,11 +114,11 @@ jobs:
             echo "version=${version}" >> "$GITHUB_OUTPUT"
           fi
 
-  # One universal APK with arm64-v8a, armeabi-v7a and x86_64. It is signed only on release
+  # Universal and individual arm64-v8a, armeabi-v7a and x86_64 APKs. Signed only on release
   # commits (and manual runs), from the ANDROID_KEYSTORE_* secrets; other
   # builds are unsigned and only check that the app builds.
   android:
-    name: Build Android APK
+    name: Build Android APKs
     needs: [release_metadata]
     runs-on: ubuntu-latest
     permissions:
@@ -176,21 +181,43 @@ jobs:
           export ANDROID_HOME="$ANDROID_SDK_ROOT"
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           npm run tauri -- android build --apk --target aarch64 --target armv7 --target x86_64
+          npm run tauri -- android build --apk --split-per-abi --target aarch64 --target armv7 --target x86_64
 
-      - name: Collect the APK
+      - name: Collect the APKs
         env:
           VERSION: ${{ needs.release_metadata.outputs.version }}
+        shell: bash
         run: |
+          set -euo pipefail
+          shopt -s nullglob
           mkdir -p dist
-          out=src-tauri/gen/android/app/build/outputs/apk/universal/release
-          apk="$(ls "$out"/*.apk | head -n 1)"
+          out=src-tauri/gen/android/app/build/outputs/apk
+          suffix=-unsigned
           if [[ -f src-tauri/gen/android/keystore.properties ]]; then
-            "$ANDROID_SDK_ROOT"/build-tools/*/apksigner verify --print-certs "$apk" | head -n 3 || true
-            cp "$apk" "dist/${PACKAGE}-${VERSION:-dev}.apk"
-          else
-            cp "$apk" "dist/${PACKAGE}-${VERSION:-dev}-unsigned.apk"
+            suffix=""
+            signer="$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner | sort -V | tail -n 1)"
           fi
-          rm -f src-tauri/gen/android/keystore.properties
+          for variant in universal arm64 arm x86_64; do
+            apks=("$out/$variant/release/"*.apk)
+            if [[ ${#apks[@]} -ne 1 ]]; then
+              echo "::error::Expected exactly one ${variant} APK"
+              exit 1
+            fi
+            case "$variant" in
+              universal) abi="" ;;
+              arm64) abi=-arm64-v8a ;;
+              arm) abi=-armeabi-v7a ;;
+              x86_64) abi=-x86_64 ;;
+            esac
+            if [[ -z "$suffix" ]]; then
+              "$signer" verify "${apks[0]}"
+            fi
+            cp "${apks[0]}" "dist/${PACKAGE}-${VERSION:-dev}${abi}${suffix}.apk"
+          done
+
+      - name: Remove signing configuration
+        if: always()
+        run: rm -f src-tauri/gen/android/keystore.properties
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
@@ -220,12 +247,25 @@ jobs:
         run: |
           shopt -s nullglob dotglob
           files=(dist/*)
-          expected="dist/${PACKAGE}-dev-unsigned.apk"
-          if [[ ${#files[@]} -ne 1 || "${files[0]:-}" != "$expected" || ! -f "$expected" || ! -s "$expected" ]]; then
-            echo "::error::Expected exactly one nonempty unsigned APK"
+          if [[ ${#files[@]} -ne 4 ]]; then
+            echo "::error::Expected four unsigned APKs"
             exit 1
           fi
-          unzip -tq "$expected"
+          for abi in "" -arm64-v8a -armeabi-v7a -x86_64; do
+            expected="dist/${PACKAGE}-dev${abi}-unsigned.apk"
+            test -s "$expected"
+            unzip -tq "$expected"
+          done
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          from zipfile import ZipFile
+          abis = {"arm64-v8a", "armeabi-v7a", "x86_64"}
+          for path in Path("dist").glob("*.apk"):
+              expected = next(({abi} for abi in abis if f"-{abi}-" in path.name), abis)
+              with ZipFile(path) as apk:
+                  actual = {name.split("/")[1] for name in apk.namelist() if name.startswith("lib/") and name.endswith(".so")}
+              assert actual == expected, (path, actual, expected)
+          PYCODE
 
   release:
     name: Create release
@@ -246,6 +286,32 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+
+      - name: Set up Rust for delta tools
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo build --package hd-apk-delta --release --locked
+          echo "$GITHUB_WORKSPACE/target/release" >> "$GITHUB_PATH"
+
+      - name: Download previous release APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/previous-apks"
+          # An empty release list is the first release. Other API failures
+          # must fail the job rather than silently dropping delta generation.
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // empty')"
+          if [[ -n "$previous" ]]; then
+            gh release download "$previous" --pattern '*.apk' --dir "$RUNNER_TEMP/previous-apks"
+          fi
+
+      - name: Generate and verify delta updates
+        env:
+          VERSION: ${{ needs.release_metadata.outputs.version }}
+        run: python3 scripts/release_deltas.py "$RUNNER_TEMP/previous-apks" dist "$VERSION"
 
       - name: Compute checksums
         working-directory: dist
@@ -403,6 +469,21 @@ jobs:
             cat release-notes.md
           } > "$work/release-notes.md"
           mv "$work/release-notes.md" release-notes.md
+
+      - name: Explain release downloads
+        run: |
+          cat >> release-notes.md <<'NOTES'
+
+          ## Downloads
+
+          Download **hd-mobile-<version>.apk** for a universal install, or choose
+          the APK matching your device's architecture. The app automatically
+          chooses its architecture when updating.
+
+          **.delta files are automatic update patches, not installable APKs.**
+          Let hd-mobile download and apply them. Full APK downloads remain
+          available when a patch cannot be used.
+          NOTES
 
       - name: Publish release
         env:
