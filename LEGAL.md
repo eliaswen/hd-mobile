@@ -12,6 +12,24 @@ technical protection measures. In particular:
 - Do not use it to obtain paid content without paying.
 - Do not use it against a third party's servers.
 
+## Telemetry
+
+By default, hd-server sends periodic reports to the project's telemetry
+service to help diagnose errors and improve compatibility. Reports include:
+
+- A persistent random installation ID, report ID, timestamps, software
+  versions, server configuration and device details such as OS, CPU
+  architecture and memory.
+- Account and connection counts, and per-player statistics such as level,
+  account age, session count, play time, turns and failures.
+- Error details and, for some failures, samples and connection traces that
+  can include decrypted game messages and farm data. The server omits the
+  bodies of Login and LoginOk messages, which carry account tokens.
+
+Telemetry is independent of local capture logging and Android backup. To
+prevent reports, disable **Settings → Telemetry** before starting the server.
+If it is already running, restart it after changing the setting.
+
 ## Sideload only
 
 hd-mobile is distributed only as an APK to sideload. It is not published on

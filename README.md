@@ -102,6 +102,23 @@ keystore password, the accounts and the settings, optionally encrypted with a
 passphrase. It covers both storage kinds and needs the server stopped. To
 restore on a fresh install, import the backup before running setup.
 
+**Android Auto Backup** is separate from manual exports. If enabled on your
+phone, Android can back up the signing key and password, server key, settings
+and accounts to your backup provider or transfer them to a new device. It
+skips APKs, game resources, edits and captures. If all the accounts won't fit
+in the cloud budget (up to 25 MB, including overhead), the app leaves them
+out rather than backing up part of a farm. Keep a manual export too.
+
+## Telemetry
+
+The embedded server sends telemetry by default. Reports include a random
+installation ID, device and version information, server settings, play
+statistics and errors. Failures can include game message contents even when
+local captures are off. See [what is sent](LEGAL.md#telemetry).
+
+To opt out, turn off **Settings → Telemetry** and confirm. If the server is
+running, stop it and start it again for the change to take effect.
+
 ## Languages
 
 The app has the languages Hay Day has: English, Arabic, Chinese (simplified and
