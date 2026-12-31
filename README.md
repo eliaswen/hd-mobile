@@ -39,11 +39,9 @@ it.
    installed game is the patched one, and an *Open Hay Day* button. With
    *Open Hay Day on Play* (Settings) the game opens as soon as the server is up.
 3. **Log**: the app's and the server's log, with a level filter and export.
-4. **Settings**: language, idle auto-stop, captures, log level, farm storage (JSON files
-   or SQLite), starting cash and diamonds for new accounts, kick on
-   desync (on by default), development friends; the game file editor;
-   updates of the app itself (below), tool versions; backup and restore; legal
-   notice and licences.
+4. **Settings**: tap a tile to manage farms, snapshots, storage, updates,
+   backups, telemetry or server preferences. The server panel
+   includes language, idle auto-stop, captures, logging and starting balances.
 
 ## Install
 
@@ -60,8 +58,9 @@ message asking for the update.
 `armeabi-v7a` APK, but the patched game may not start or connect.
 
 **Updates.** When it starts, the app asks GitHub for the latest release and
-shows a newer one on Home and in Settings → Updates. *Download and install*
-chooses the APK for the architecture currently running hd-mobile (ARM64,
+shows a newer version in a pop-up. *Remind me later* hides the prompt until
+next launch. *Skip this version* hides it for that release only. You can still
+install it from Settings → Updates. *Download and install* chooses the APK for the architecture currently running hd-mobile (ARM64,
 ARMv7 or x86_64). When a matching `.delta` patch is available, it downloads
 only that patch and reconstructs the new signed APK from the installed app.
 The patch and reconstructed APK are checked against GitHub's SHA-256 digests
@@ -71,6 +70,12 @@ one. The button shows the planned download size; a fallback can be larger.
 Stop the server first, and open the app again afterwards. *View on GitHub*
 opens the release page instead. Turn *Check for updates* off in Settings →
 Updates to stop the automatic check; *Check now* still works.
+
+On Android, enable *Download updates automatically* in the same panel to
+download and verify new releases in the background when the app starts.
+It is off by default, respects skipped versions, and needs automatic checks
+enabled. You can keep using the app while it downloads. Installation still
+requires your approval. The app does not schedule downloads while closed.
 
 Each release keeps `hd-mobile-<version>.apk` as the universal download and also
 provides `-arm64-v8a.apk`, `-armeabi-v7a.apk` and `-x86_64.apk` versions. All
@@ -85,13 +90,43 @@ but still requires temporary space for the patch and complete new APK.
 
 **After every update of hd-mobile, setup has to run again**: the app generates
 the resources and patches and installs the game again. Your farm is kept. The
-Hay Day APK stays in the app's cache for this; if the cache was cleared, the app
-asks for it again. The server only accepts games patched by the hd-patcher
+original Hay Day APK is kept in private app storage across updates and cache
+clears. If Android already removed the old cached copy, pick it once more.
+The server only accepts games patched by the hd-patcher
 version in the installed app.
 
 You also need the Hay Day 1.43.150 (build 1598) APK, as a single `.apk`, for
 your device's ABI: `arm64-v8a` for almost every phone, `armeabi-v7a` for
 32-bit ARM devices, or `x86` for x86 emulators that run 32-bit apps.
+
+After an upgrade, dots mark new features in Settings. Open a highlighted
+section to clear its dot. The Settings tab dot clears when you've visited
+all of them.
+
+**Farm profiles.** Stop the server to create, select, duplicate or archive a
+farm in Settings. A profile label is local to hd-mobile; it does not change
+your farm's in-game name. Press Play to start the selected farm. Switching
+profiles does not require reinstalling the game or changing signing keys.
+
+**Storage.** Settings → Storage shows how much space saves, game files,
+APKs, captures and snapshots use. Expand a category for its breakdown. The
+total counts each file once. Cleanup asks for confirmation before removing
+update downloads or, with the server stopped, connection captures. To move your farms
+between JSON and SQLite, stop the server and choose the destination format.
+The app makes a safety snapshot before converting saves. If the destination
+already contains a different set of farms, migration stops rather than
+replacing them.
+
+**Local snapshots.** Turn automatic backups on or off in Settings → Backup.
+By default, hd-mobile saves a recovery copy after a
+clean server shutdown, including idle stops. It keeps up to five snapshots
+within a combined 256 MiB budget. Change these limits or turn off stop
+snapshots in Settings. Restore and storage migration still require a safety
+snapshot. Restoring replaces **all farms**, keys and settings together, not
+just the active farm. Allow space for both the selected snapshot and the
+safety copy. Snapshots are unencrypted in app-private storage and disappear
+if you uninstall hd-mobile or clear its data. They are not a substitute for
+an export saved outside the app.
 
 **Back up after setup** (Settings → Backup). The patched game is signed with a
 key created by this install, and the server has a key of its own. If you
@@ -116,7 +151,7 @@ installation ID, device and version information, server settings, play
 statistics and errors. Failures can include game message contents even when
 local captures are off. See [what is sent](LEGAL.md#telemetry).
 
-To opt out, turn off **Settings → Telemetry** and confirm. If the server is
+To opt out, turn off **Settings → Other → Telemetry** and confirm. If the server is
 running, stop it and start it again for the change to take effect.
 
 ## Languages
@@ -156,28 +191,28 @@ Everything runs in one Android process:
   client always uses port 9339, so both ports are fixed; if another app
   holds one of them, the server does not start and says so.
 - **The game's files come from the server.** hd-server serves the files dumped
-  from the APK as its managed content updates, with the edits made under
-  Settings → Game files (CSV and JSON) on top. The game downloads what changed
-  when it connects. Edits live in `files/server/asset-edits/`; the originals in
-  `files/server/client-assets/` stay unchanged, so a file can be restored.
-- **One farm.** The server runs in its hd-mobile mode: every login plays account
-  1, whatever ID and token the game presents. The farm survives reinstalling the
-  game or clearing its data. Only one game can play at a time; a second one
-  disconnects the first.
+  from the APK as its managed content updates. The Game files editor is a work
+  in progress and cannot be opened in this build. Existing edits remain in
+  `files/server/asset-edits/`; the originals in `files/server/client-assets/`
+  are unchanged.
+- **Farm profiles.** In hd-mobile mode the server signs every client into the
+  selected farm, regardless of the ID and token the game presents. Existing
+  installs default to account 1. Only one game can play at a time; a second
+  connection displaces the first. Reinstalling the game does not erase farms.
 - **Storage** is app-private: `files/server/` holds the server's resources,
   accounts and key; `files/signing.p12` the signing keystore, whose random
   password is in `files/signing.password`; `files/settings.json` the settings
-  and what each setup step recorded (versioned, with migrations). The picked
-  and patched APKs live in the cache; the patched one is deleted once setup is
-  done.
+  and what each setup step recorded (versioned, with migrations). The original
+  APK is stored at `files/picked.apk`. The patched APK stays in cache only
+  until setup finishes.
 - **Logging**: one `tracing` subscriber feeds a ring buffer of the last 5000
   lines, which the Log tab streams, and logcat (tag `hd-mobile`).
 
 ## Limits
 
-- Farms are not moved between the two storage kinds. SQLite performs better on
-  cheaper phones with slow storage, but switching starts with a new farm; the
-  old one is kept and returns when you switch back.
+- Profile changes and save migration require a stopped server. A profile
+  copy has its own identity and does not inherit social membership or turn
+  history. Archiving hides a farm; it does not free storage.
 - Edited game files only change the game. The server replays the farm with the
   original tables, so changed prices, times or levels cause a desync. Edits are
   not part of a backup.
@@ -187,15 +222,12 @@ Everything runs in one Android process:
   and, experimentally, armeabi-v7a.
 - The server is [experimental](https://github.com/eliaswen/hd-server#readme);
   see its documentation for what gameplay works.
-- The x86 build of the game sometimes crashes inside its own `libg.so`;
-  opening it again fixes it. The app says so on the Home screen.
 - Android may still stop the app under heavy memory pressure, even with the
   foreground service. Android 13+ asks for permission to show the server's
   notification; the server runs either way.
 - On Android 14 and newer, Google Play Protect may block the patched game as
   "built for an older version of Android" (Hay Day 1.43.150 targets API 28).
   *More details → Install anyway* installs it; the install step says so.
-- The app does not launch Hay Day; open it yourself after starting the server.
 
 ## Build
 
@@ -235,9 +267,8 @@ backup round trip (plain and encrypted), the idle-stop timer, the update check
 and download, and the install
 flow against a mock of the Android side.
 
-The three hd-* crates are Cargo git dependencies pinned to release tags in
-[`src-tauri/Cargo.toml`](src-tauri/Cargo.toml); Settings → Updates shows the
-versions in the build.
+Settings → Updates shows the versions of hd-mobile and its bundled tools.
+Dependencies are configured in [`src-tauri/Cargo.toml`](src-tauri/Cargo.toml).
 
 ## Release signing
 

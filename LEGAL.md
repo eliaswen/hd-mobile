@@ -27,7 +27,7 @@ service to help diagnose errors and improve compatibility. Reports include:
   bodies of Login and LoginOk messages, which carry account tokens.
 
 Telemetry is independent of local capture logging and Android backup. To
-prevent reports, disable **Settings → Telemetry** before starting the server.
+prevent reports, disable **Settings → Other → Telemetry** before starting the server.
 If it is already running, restart it after changing the setting.
 
 ## Sideload only
