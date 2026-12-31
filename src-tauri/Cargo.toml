@@ -23,7 +23,7 @@ tauri-plugin-hd-android = { path = "../plugins/tauri-plugin-hd-android" }
 
 hd-patcher = { git = "https://github.com/eliaswen/hd-patcher", tag = "0.4.1" }
 hd-dumper = { git = "https://github.com/eliaswen/hd-dumper", tag = "0.4.0" }
-hd-server = { git = "https://github.com/eliaswen/hd-server", tag = "0.5.4" }
+hd-server = { git = "https://github.com/eliaswen/hd-server", tag = "0.5.5" }
 
 anyhow = "1"
 tempfile = "3"
