@@ -103,6 +103,12 @@ After an upgrade, dots mark new features in Settings. Open a highlighted
 section to clear its dot. The Settings tab dot clears when you've visited
 all of them.
 
+When the bundled hd-server version increases, its release summary appears
+first in Settings' new features box. Close the summary to mark it as read.
+The app loads it from the matching GitHub release and caches it for offline
+reading; if it cannot load, use the GitHub link or retry. Existing installs
+without a recorded server version see it on their next app upgrade.
+
 **Farm profiles.** Stop the server to create, select, duplicate or archive a
 farm in Settings. A profile label is local to hd-mobile; it does not change
 your farm's in-game name. Press Play to start the selected farm. Switching
