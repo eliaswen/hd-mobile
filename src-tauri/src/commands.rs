@@ -508,6 +508,11 @@ pub fn cancel_update_download(state: State<'_, App>) {
     state.update_cancel.store(true, Ordering::SeqCst);
 }
 
+#[tauri::command]
+pub async fn server_release_notes() -> CmdResult<String> {
+    blocking(update::server_release_notes).await.map_err(|e| fail("server release notes", e))
+}
+
 /// Look for a newer release. An `automatic` check does nothing when the user
 /// turned checks off, or when that setting could not be loaded.
 #[tauri::command]

@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "设置",
   "common.save": "保存",
   "common.cancel": "取消",
+  "common.close": "关闭",
   "common.continue": "继续",
   "common.saved": "已保存。",
   "common.checking": "正在检查…",

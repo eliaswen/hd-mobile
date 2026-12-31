@@ -230,6 +230,7 @@ export const api = {
   downloadUpdate: () => invoke<boolean>("download_update"),
   cancelUpdateDownload: () => invoke<void>("cancel_update_download"),
   checkUpdate: (automatic: boolean) => invoke<Release | null>("check_update", { automatic }),
+  serverReleaseNotes: () => invoke<string>("server_release_notes"),
   installUpdate: () => invoke<UpdateOutcome>("install_update"),
   listAssets: () => invoke<AssetFile[]>("list_assets"),
   readAsset: (name: string) => invoke<{ text: string; edited: boolean }>("read_asset", { name }),

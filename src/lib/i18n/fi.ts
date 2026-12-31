@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "Asetukset",
   "common.save": "Tallenna",
   "common.cancel": "Peru",
+  "common.close": "Sulje",
   "common.continue": "Jatka",
   "common.saved": "Tallennettu.",
   "common.checking": "Tarkistetaan…",

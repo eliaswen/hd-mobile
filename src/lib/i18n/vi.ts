@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "Cài đặt",
   "common.save": "Lưu",
   "common.cancel": "Hủy",
+  "common.close": "Đóng",
   "common.continue": "Tiếp tục",
   "common.saved": "Đã lưu.",
   "common.checking": "Đang kiểm tra…",

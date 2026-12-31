@@ -95,6 +95,7 @@ pub fn run() {
             commands::download_update,
             commands::cancel_update_download,
             commands::check_update,
+            commands::server_release_notes,
             commands::install_update,
             commands::list_assets,
             commands::read_asset,

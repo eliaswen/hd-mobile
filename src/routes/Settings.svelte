@@ -11,6 +11,7 @@
   import Rich from "../lib/components/Rich.svelte";
   import UpdatePrompt from "../lib/components/UpdatePrompt.svelte";
   import Icon from "../lib/components/Icon.svelte";
+  import ServerSummary from "../lib/components/ServerSummary.svelte";
 
   const tiles = [
     ["farm", "farm", "farm.title"],
@@ -237,6 +238,9 @@
   {#if unread.length}
     <aside class="whats-new">
       <strong>{newLabel}</strong>
+      {#if unread.includes("server-summary") && app.info}
+        <ServerSummary version={app.info.versions.server} onclose={() => onview("server-summary")} />
+      {/if}
       <div class="links">
         {#each tiles as [id, , label] (id)}
           {#if unread.includes(id)}

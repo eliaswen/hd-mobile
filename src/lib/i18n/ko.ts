@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "설정",
   "common.save": "저장",
   "common.cancel": "취소",
+  "common.close": "닫기",
   "common.continue": "계속",
   "common.saved": "저장했어요.",
   "common.checking": "확인하는 중…",

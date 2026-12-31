@@ -8,7 +8,7 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint .",
-    "test": "node --test src/lib/i18n/locales.test.ts src/lib/update-preferences.test.ts src/lib/farms.test.ts src/lib/settings-panels.test.ts src/lib/highlights.test.ts src/lib/storage-usage.test.ts",
+    "test": "node --test src/lib/i18n/locales.test.ts src/lib/update-preferences.test.ts src/lib/farms.test.ts src/lib/settings-panels.test.ts src/lib/highlights.test.ts src/lib/server-summary.test.ts src/lib/storage-usage.test.ts",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "Indstillinger",
   "common.save": "Gem",
   "common.cancel": "Annuller",
+  "common.close": "Luk",
   "common.continue": "Fortsæt",
   "common.saved": "Gemt.",
   "common.checking": "Tjekker…",

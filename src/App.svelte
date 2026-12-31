@@ -31,7 +31,7 @@
     let saved = null;
     try { saved = localStorage.getItem(highlightsKey); } catch { /* storage unavailable */ }
     const records = app.setup.records;
-    remember(highlightsFor(app.info.versions.app, saved, records.resources?.appVersion || records.patch?.appVersion));
+    remember(highlightsFor(app.info.versions.app, saved, records.resources?.appVersion || records.patch?.appVersion, app.info.versions.server));
   });
   function viewed(id: string) {
     if (highlights?.unread.includes(id)) remember(markViewed(highlights, id));

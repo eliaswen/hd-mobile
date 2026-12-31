@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "Configurações",
   "common.save": "Salvar",
   "common.cancel": "Cancelar",
+  "common.close": "Fechar",
   "common.continue": "Continuar",
   "common.saved": "Salvo.",
   "common.checking": "Verificando…",

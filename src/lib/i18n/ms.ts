@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "Tetapan",
   "common.save": "Simpan",
   "common.cancel": "Batal",
+  "common.close": "Tutup",
   "common.continue": "Teruskan",
   "common.saved": "Disimpan.",
   "common.checking": "Menyemak…",

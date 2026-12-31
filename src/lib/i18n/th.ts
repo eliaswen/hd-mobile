@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "ตั้งค่า",
   "common.save": "บันทึก",
   "common.cancel": "ยกเลิก",
+  "common.close": "ปิด",
   "common.continue": "ต่อไป",
   "common.saved": "บันทึกแล้ว",
   "common.checking": "กำลังตรวจสอบ…",

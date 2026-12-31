@@ -197,6 +197,20 @@ fn agent() -> ureq::Agent {
         .new_agent()
 }
 
+/// Fetch notes for the exact bundled server, rather than the latest server.
+pub fn server_release_notes() -> Result<String> {
+    let url = format!("https://api.github.com/repos/eliaswen/hd-server/releases/tags/{}", crate::steps::SERVER_VERSION);
+    let mut response = agent().get(&url)
+        .header("Accept", "application/vnd.github+json")
+        .config().timeout_global(Some(Duration::from_secs(30))).build()
+        .call().context(Message::GithubUnreachable)?;
+    let json = response.body_mut().read_to_string().context("Could not read GitHub's answer")?;
+    #[derive(Deserialize)]
+    struct Notes { body: Option<String> }
+    let notes: Notes = serde_json::from_str(&json).context("Could not read server release notes")?;
+    Ok(notes.body.unwrap_or_default())
+}
+
 /// Ask GitHub for the latest release. `None` when this build is up to date.
 pub fn check(source: Option<&Path>) -> Result<Option<Release>> {
     let mut response = agent()

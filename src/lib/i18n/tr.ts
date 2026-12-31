@@ -4,6 +4,7 @@ const messages: Messages = {
   "common.settings": "Ayarlar",
   "common.save": "Kaydet",
   "common.cancel": "İptal",
+  "common.close": "Kapat",
   "common.continue": "Devam",
   "common.saved": "Kaydedildi.",
   "common.checking": "Kontrol ediliyor…",

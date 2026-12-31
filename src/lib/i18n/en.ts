@@ -7,6 +7,7 @@ const en = {
   "common.settings": "Settings",
   "common.save": "Save",
   "common.cancel": "Cancel",
+  "common.close": "Close",
   "common.continue": "Continue",
   "common.saved": "Saved.",
   "common.checking": "Checking…",
