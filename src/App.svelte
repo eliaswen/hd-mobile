@@ -7,6 +7,7 @@
   import Settings from "./routes/Settings.svelte";
   import Assets from "./routes/Assets.svelte";
   import Icon from "./lib/components/Icon.svelte";
+  import UpdatePrompt from "./lib/components/UpdatePrompt.svelte";
   import { t } from "./lib/i18n/index.svelte";
   import icon from "../assets/icon.svg";
 
@@ -71,6 +72,8 @@
       <Settings onsetup={() => go("setup")} onassets={() => (assets = true)} />
     {/if}
   </main>
+
+  <UpdatePrompt modal />
 
   <nav>
     {#each tabs as item (item.id)}

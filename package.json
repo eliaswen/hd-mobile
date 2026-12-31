@@ -8,7 +8,7 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "lint": "eslint .",
-    "test": "node --test src/lib/i18n/locales.test.ts",
+    "test": "node --test src/lib/i18n/locales.test.ts src/lib/update-preferences.test.ts",
     "tauri": "tauri"
   },
   "dependencies": {

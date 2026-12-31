@@ -4,7 +4,6 @@
   import { ago, app, formatTime } from "../lib/state.svelte";
   import { t } from "../lib/i18n/index.svelte";
   import Rich from "../lib/components/Rich.svelte";
-  import UpdatePrompt from "../lib/components/UpdatePrompt.svelte";
 
   let { onsetup }: { onsetup: () => void } = $props();
 
@@ -55,8 +54,6 @@
 </script>
 
 <h1>{t("app.home")}</h1>
-
-<UpdatePrompt />
 
 {#if !ready}
   <div class="notice warn">

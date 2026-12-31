@@ -13,6 +13,9 @@ import {
   type UpdateOutcome,
 } from "./api";
 import { i18n } from "./i18n/index.svelte";
+import { shouldAutoDownload } from "./update-preferences";
+
+const SKIPPED_UPDATE_KEY = "skipped-update-version";
 
 /** Lines the UI keeps; the Rust ring holds the same number. */
 const LOG_LIMIT = 5000;
@@ -39,19 +42,26 @@ class AppState {
   loadError = $state<string | null>(null);
   /** The newer release found by the last check, if any. */
   update = $state<Release | null>(null);
+  updateDismissed = $state(false);
+  skippedUpdateVersion = $state<string | null>(null);
   /** The update is being downloaded or installed. Kept here: it outlives a tab change. */
   updating = $state(false);
+  updateDownloading = $state(false);
+  updateReady = $state(false);
   updateOutcome = $state<UpdateOutcome | null>(null);
   #started = false;
 
   async start() {
     if (this.#started) return;
     this.#started = true;
+    this.skippedUpdateVersion = localStorage.getItem(SKIPPED_UPDATE_KEY);
+    this.updateDismissed = false;
     await listen<ServerStatus>("server-status", (e) => {
       this.server = e.payload;
     });
     await listen<LogLine[]>("log-lines", (e) => this.#addLogs(e.payload));
     await listen<ProgressEvent>("setup-progress", (e) => this.#addProgress(e.payload));
+    await listen("update-cleaned", () => { this.updateReady = false; });
     // Coming back from the installer, the uninstall dialog or Settings.
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") void this.refresh();
@@ -71,10 +81,44 @@ class AppState {
     }
   }
 
+  dismissUpdate(skipVersion = false) {
+    if (skipVersion && this.update) {
+      if (this.updateDownloading) void api.cancelUpdateDownload();
+      this.skippedUpdateVersion = this.update.version;
+      localStorage.setItem(SKIPPED_UPDATE_KEY, this.update.version);
+    }
+    this.updateDismissed = true;
+  }
+
   /** Automatic checks respect the setting; the user's own always run. */
   async checkUpdate(automatic: boolean) {
+    if (!automatic) this.updateDismissed = true;
     this.update = await api.checkUpdate(automatic);
     this.updateOutcome = null;
+    this.updateReady = false;
+    if (!this.update?.apk || !this.info?.isAndroid || this.updateDownloading || this.updating) return;
+    const version = this.update.version;
+    this.updateReady = await api.updateReady();
+    if (automatic && !this.updateReady && shouldAutoDownload({
+      enabled: await api.getAutoDownload(), checking: await api.getUpdateCheck(), android: this.info.isAndroid,
+      version, skipped: this.skippedUpdateVersion, hasApk: true,
+    })) {
+      void this.downloadUpdate(version);
+    }
+  }
+
+  async downloadUpdate(version: string) {
+    this.updateDownloading = true;
+    this.progress = this.progress.filter((e) => e.task !== "update");
+    try {
+      const ready = await api.downloadUpdate();
+      if (this.update?.version === version) this.updateReady = ready;
+    } catch (error) {
+      this.updateOutcome = { kind: "failed", error: { message: null, detail: errorText(error) } };
+    } finally {
+      this.updateDownloading = false;
+      this.progress = this.progress.filter((e) => e.task !== "update");
+    }
   }
 
   async installUpdate() {
