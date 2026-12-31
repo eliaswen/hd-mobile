@@ -964,11 +964,11 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
+    #[ignore = "requires generated game resources via HD_RESOURCES"]
     async fn farm_change_persists_selection_and_rejects_bad_mutation() {
         let dir = tempfile::tempdir().unwrap();
         let paths = crate::paths::Paths::new(dir.path().join("files"), dir.path().join("cache"));
-        std::fs::create_dir_all(paths.server_dir()).unwrap();
-        std::os::unix::fs::symlink(concat!(env!("CARGO_MANIFEST_DIR"), "/../../hd-server/resources"), paths.resources_dir()).unwrap();
+        crate::farms::prepare_test_resources(&paths);
         let (logs, control) = crate::logging::init(Default::default());
         let app = App::new(paths.clone(), Arc::new(crate::platform::Desktop), logs, control);
         let first = farm_change(&app, |p, s| crate::farms::create(p, s, "Boundary".into())).await.unwrap();

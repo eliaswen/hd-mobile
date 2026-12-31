@@ -451,15 +451,11 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    #[ignore = "requires generated game resources via HD_RESOURCES"]
     fn repeated_real_migrations_do_not_accumulate_originals() {
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::new(dir.path().join("files"), dir.path().join("cache"));
-        std::fs::create_dir_all(paths.server_dir()).unwrap();
-        std::os::unix::fs::symlink(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../../hd-server/resources"),
-            paths.resources_dir(),
-        )
-        .unwrap();
+        farms::prepare_test_resources(&paths);
         let mut settings = Settings::default();
         farms::create(&paths, &mut settings, "farm".into()).unwrap();
         settings.save(&paths.settings()).unwrap();
