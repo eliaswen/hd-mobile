@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, errorText, failureText, type GameStatus } from "../lib/api";
-  import { ago, app, formatTime } from "../lib/state.svelte";
+  import FarmPanel from "../lib/components/FarmPanel.svelte";
+  import { storageApi, type SnapshotInfo } from "../lib/storage";
+  import { ago, app, formatDate, formatTime } from "../lib/state.svelte";
   import { t } from "../lib/i18n/index.svelte";
   import Rich from "../lib/components/Rich.svelte";
 
@@ -10,18 +12,58 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
   let now = $state(Date.now());
+  let snapshot = $state<SnapshotInfo | null>(null);
+  let snapshotError = $state<string | null>(null);
+  let snapshotLoaded = $state(false);
+  let snapshotRequest: Promise<void> | null = null;
+  let snapshotRefreshPending = false;
+  let previousServerState = app.server.state;
 
   onMount(() => {
     void app.refreshGame();
+    void loadSnapshot();
     const timer = setInterval(() => (now = Date.now()), 1000);
     return () => clearInterval(timer);
+  });
+
+  function loadSnapshot(): Promise<void> {
+    if (snapshotRequest) {
+      snapshotRefreshPending = true;
+      return snapshotRequest;
+    }
+    snapshotRequest = (async () => {
+      do {
+        snapshotRefreshPending = false;
+        const [latestResult, statusResult] = await Promise.allSettled([
+          storageApi.snapshotLatest(),
+          storageApi.snapshotStatus(),
+        ]);
+        if (latestResult.status === "fulfilled") snapshot = latestResult.value;
+        else snapshot = null;
+        if (statusResult.status === "fulfilled") {
+          snapshotError = statusResult.value.lastError;
+        } else {
+          snapshotError = errorText(statusResult.reason);
+        }
+        if (latestResult.status === "rejected" && !snapshotError) {
+          snapshotError = errorText(latestResult.reason);
+        }
+        snapshotLoaded = true;
+      } while (snapshotRefreshPending);
+    })().finally(() => { snapshotRequest = null; });
+    return snapshotRequest;
+  }
+
+  $effect(() => {
+    const current = app.server.state;
+    if (previousServerState !== "stopped" && current === "stopped") void loadSnapshot();
+    previousServerState = current;
   });
 
   const server = $derived(app.server);
   const running = $derived(server.state === "running");
   const transitioning = $derived(server.state === "starting" || server.state === "stopping");
   const ready = $derived(app.setup?.step === "done");
-  const x86 = $derived(app.setup?.records.patch?.abis.includes("x86") ?? false);
 
   async function toggle() {
     busy = true;
@@ -73,6 +115,7 @@
   </button>
   <p class="state">
     <span class={["badge", { ok: running, error: server.state === "failed" }]}>{t(`home.state.${server.state}`)}</span>
+    {#if app.info?.versions.server}<span class="version">{t("farm.serverVersion", { version: app.info.versions.server })}</span>{/if}
   </p>
   {#if server.state === "running"}
     <dl class="facts">
@@ -105,7 +148,16 @@
   {#if error && server.state !== "failed"}
     <div class="notice error small">{error}</div>
   {/if}
+  <div class="snapshot">
+    <span>{t("farm.snapshot")}</span>
+    {#if snapshot}<strong>{formatDate(snapshot.created)}</strong>
+    {:else if snapshotLoaded && !snapshotError}<span class="muted">{t("farm.noSnapshot")}</span>
+    {:else if !snapshotLoaded}<span class="muted">{t("common.checking")}</span>{/if}
+    {#if snapshotError}<span class="muted">{t("farm.snapshotError", { error: snapshotError })}</span>{/if}
+  </div>
 </section>
+
+<FarmPanel compact />
 
 <section class="card">
   <h2>{t("home.game")}</h2>
@@ -120,11 +172,6 @@
   {:else}
     <p class="small muted">{t("common.checking")}</p>
   {/if}
-  {#if x86}
-    <div class="notice info small">
-      {t("home.x86Crash")}
-    </div>
-  {/if}
 </section>
 
 <style>
@@ -132,8 +179,8 @@
     text-align: center;
   }
   .play {
-    width: 168px;
-    height: 168px;
+    width: clamp(112px, 36vw, 144px);
+    height: clamp(112px, 36vw, 144px);
     border-radius: 50%;
     border: none;
     margin: 0.5rem auto 0.8rem;
@@ -163,6 +210,9 @@
   .state {
     margin-bottom: 0.8rem;
   }
+  .version { display: inline-block; margin-inline-start: .4rem; color: var(--muted); font-size: .78rem; }
+  .snapshot { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; border-top: 1px solid var(--border); margin-top: .9rem; padding-top: .65rem; text-align: start; font-size: .82rem; }
+  .snapshot strong, .snapshot .muted { overflow-wrap: anywhere; text-align: end; }
   .facts {
     text-align: start;
   }

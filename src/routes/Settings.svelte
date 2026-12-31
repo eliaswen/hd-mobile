@@ -1,16 +1,40 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, errorText, type BackupContents, type LogLevel, type ServerSettings, type Step, type Storage } from "../lib/api";
+  import { api, errorText, type BackupContents, type LogLevel, type ServerSettings } from "../lib/api";
+  import FarmPanel from "../lib/components/FarmPanel.svelte";
+  import StoragePanel from "../lib/components/StoragePanel.svelte";
+  import SnapshotsPanel from "../lib/components/SnapshotsPanel.svelte";
   import { app } from "../lib/state.svelte";
-  import { editor } from "../lib/assets.svelte";
+  import AutomaticBackup from "../lib/components/AutomaticBackup.svelte";
+  import AutoDownload from "../lib/components/AutoDownload.svelte";
   import { i18n, languages, t, type Locale } from "../lib/i18n/index.svelte";
   import Rich from "../lib/components/Rich.svelte";
   import UpdatePrompt from "../lib/components/UpdatePrompt.svelte";
+  import Icon from "../lib/components/Icon.svelte";
 
-  let { onsetup, onassets }: { onsetup: () => void; onassets: () => void } = $props();
+  const tiles = [
+    ["farm", "farm", "farm.title"],
+    ["server", "settings", "settings.server"],
+    ["backup", "backup", "backup.title"],
+    ["snapshots", "snapshots", "snapshots.title"],
+    ["storage", "storage", "storage.title"],
+    ["updates", "download", "settings.updates"],
+    ["files", "files", "files.title"],
+    ["about", "info", "settings.other"],
+  ] as const;
+  type Panel = (typeof tiles)[number][0];
+  let panel = $state<Panel | null>(null);
+  let operationBusy = $state(false);
+  let { unread, onview }: { unread: string[]; onview: (id: string) => void } = $props();
+  const newLabel = $derived(t("settings.newIn", { version: app.info?.versions.app ?? "" }));
+
+  function openPanel(id: Panel | null) {
+    panel = id;
+    if (id) onview(id);
+    window.scrollTo(0, 0);
+  }
 
   let form = $state<ServerSettings | null>(null);
-  let savedStorage = $state<Storage>("file");
   let idleOn = $state(false);
   let idleMinutes = $state(30);
   let settingsBusy = $state(false);
@@ -27,9 +51,15 @@
 
   function load(s: ServerSettings) {
     form = s;
-    savedStorage = s.storage;
     idleOn = s.idleStopMinutes !== null;
     idleMinutes = s.idleStopMinutes ?? 30;
+  }
+
+  async function reloadAfterChange() {
+    form = null;
+    load(await api.getSettings());
+    updateCheck = await api.getUpdateCheck();
+    await app.refresh();
   }
 
   function numberOrNull(v: unknown): number | null {
@@ -120,15 +150,6 @@
     }
   }
 
-  async function redo(step: Step) {
-    try {
-      app.setup = await api.redoStep(step);
-      onsetup();
-    } catch (e) {
-      saved = { text: errorText(e), tone: "error" };
-    }
-  }
-
   // Backup
   let encrypt = $state(true);
   let passphrase = $state("");
@@ -211,8 +232,37 @@
   }
 </script>
 
-<h1>{t("common.settings")}</h1>
+{#if panel === null}
+  <h1>{t("common.settings")}</h1>
+  {#if unread.length}
+    <aside class="whats-new">
+      <strong>{newLabel}</strong>
+      <div class="links">
+        {#each tiles as [id, , label] (id)}
+          {#if unread.includes(id)}
+            <button onclick={() => openPanel(id)}>{t(label)} <Icon name="arrow" size={14} /></button>
+          {/if}
+        {/each}
+      </div>
+    </aside>
+  {/if}
+  <div class="settings-grid" aria-label={t("common.settings")}>
+    {#each tiles as [id, icon, label] (id)}
+      <button class="settings-tile" class:wip={id === "files"} onclick={() => openPanel(id)}>
+        <span class="tile-icon"><Icon name={icon} size={25} /></span>
+        <span>{t(label)}</span>
+        {#if unread.includes(id)}<span class="new-dot" role="img" aria-label={newLabel}></span>{/if}
+      </button>
+    {/each}
+  </div>
+{:else}
+  <button class="settings-back" disabled={operationBusy} onclick={() => openPanel(null)}><Icon name="arrow" size={17} /> {t("common.settings")}</button>
+  {#if panel === "farm"}<FarmPanel />
+  {:else if panel === "storage"}<StoragePanel current={form?.storage ?? null} onchanged={reloadAfterChange} onbusy={(value) => operationBusy = value} />
+  {:else if panel === "snapshots"}<SnapshotsPanel onchanged={reloadAfterChange} onbusy={(value) => operationBusy = value} />{/if}
+{/if}
 
+{#if panel === "server"}
 <section class="card">
   <h2>{t("settings.language")}</h2>
   <select
@@ -225,7 +275,9 @@
     {/each}
   </select>
 </section>
+{/if}
 
+{#if panel === "server"}
 <section class="card">
   <h2>{t("settings.server")}</h2>
   {#if form}
@@ -251,19 +303,6 @@
         {/each}
       </select>
     </label>
-    <label class="field">
-      {t("settings.storage")}
-      <select bind:value={form.storage}>
-        <option value="file">{t("settings.storageFiles")}</option>
-        <option value="sqlite">{t("settings.storageSqlite")}</option>
-      </select>
-    </label>
-    <p class="small muted">{t("settings.storageHint")}</p>
-    {#if form.storage !== savedStorage}
-      <div class="notice warn small">
-        <Rich key="settings.storageWarning" />
-      </div>
-    {/if}
     <label class="field">
       {t("settings.cash")}
       <input type="number" min="0" placeholder={t("settings.serverDefault")} bind:value={form.cash} />
@@ -302,23 +341,17 @@
     <div class="notice {saved.tone}">{saved.text}</div>
   {/if}
 </section>
+{/if}
 
-<section class="card">
+{#if panel === "files"}
+<section class="placeholder">
+  <Icon name="files" size={44} />
   <h2>{t("files.title")}</h2>
-  {#if app.setup?.files.clientAssets}
-    <p class="small">{t("settings.filesText")}</p>
-    {#if editor.dirty}
-      <p class="small"><Rich key="settings.filesUnsaved" params={{ name: editor.name ?? "" }} /></p>
-    {/if}
-    <button onclick={onassets}>{t("settings.filesEdit")}</button>
-  {:else}
-    <p class="small">
-      {t("settings.filesMissing")}
-    </p>
-    <button onclick={() => redo("resources")}>{t("setup.resources.button")}</button>
-  {/if}
+  <p>{t("files.wip")}</p>
 </section>
+{/if}
 
+{#if panel === "updates"}
 <section class="card">
   <h2>{t("settings.updates")}</h2>
   {#if app.info}
@@ -333,7 +366,7 @@
       <dd>{app.info.versions.server}</dd>
     </dl>
   {/if}
-  <UpdatePrompt />
+  <UpdatePrompt force />
   {#if updateCheck !== null}
     <label class="toggle update-check">
       <span>
@@ -345,14 +378,18 @@
       />
     </label>
   {/if}
-  <button onclick={checkNow} disabled={checking || app.updating}>{checking ? t("common.checking") : t("settings.checkNow")}</button>
+  {#if updateCheck !== null}<AutoDownload checkingEnabled={updateCheck} />{/if}
+  <button onclick={checkNow} disabled={checking || app.updating || app.updateDownloading}>{checking ? t("common.checking") : t("settings.checkNow")}</button>
   {#if updateMessage}
     <div class="notice {updateMessage.tone}">{updateMessage.text}</div>
   {/if}
 </section>
+{/if}
 
+{#if panel === "backup"}
 <section class="card">
   <h2>{t("backup.title")}</h2>
+  <AutomaticBackup />
   <div class="notice warn small">
     {t("backup.warning")}
   </div>
@@ -409,7 +446,9 @@
     <div class="notice {backupMessage.tone}">{backupMessage.text}</div>
   {/if}
 </section>
+{/if}
 
+{#if panel === "about"}
 <section class="card">
   <h2>{t("telemetry.title")}</h2>
   {#if form}
@@ -445,6 +484,7 @@
     <p class="small">{t("about.aiText")}</p>
   </details>
 </section>
+{/if}
 
 <dialog bind:this={telemetryDialog} aria-labelledby="telemetry-title" aria-describedby="telemetry-warning">
   <h2 id="telemetry-title">{t("telemetry.warningTitle")}</h2>
@@ -456,6 +496,46 @@
 </dialog>
 
 <style>
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+  }
+  .settings-tile {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .7rem;
+    text-align: start;
+    overflow-wrap: anywhere;
+    padding: .9rem;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    border-radius: var(--radius);
+  }
+  .tile-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .settings-tile:nth-child(3n + 1):not(.wip) .tile-icon { background: var(--ok-soft); color: var(--ok); }
+  .settings-tile:nth-child(3n) .tile-icon { background: var(--warn-soft); color: var(--warn); }
+  .wip, .wip .tile-icon, .placeholder { color: var(--muted); background: var(--surface-2); }
+  .placeholder { text-align: center; padding: 3rem 1rem; border-radius: var(--radius); }
+  .placeholder h2 { margin: .75rem 0 .25rem; }
+  .settings-back { display: flex; align-items: center; gap: .45rem; margin-bottom: .5rem; border: 0; padding-inline: 0; background: none; color: var(--accent); }
+  :global([dir="ltr"]) .settings-back :global(svg), :global([dir="rtl"]) .links :global(svg) { transform: scaleX(-1); }
+  .new-dot { position: absolute; inset-inline-end: 1rem; top: 1rem; width: 9px; height: 9px; background: var(--accent); border-radius: 50%; }
+  .whats-new { margin: .9rem 0; background: var(--accent-soft); color: var(--accent-strong); border-radius: var(--radius); padding: .9rem 1rem; }
+  .links { display: flex; gap: .3rem .9rem; flex-wrap: wrap; margin-top: .35rem; }
+  .links button { font-size: .88rem; background: none; color: inherit; display: flex; gap: .35rem; align-items: center; min-height: 36px; border: none; padding: 0; }
+  .settings-tile:focus-visible, .settings-back:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .settings-tile:active { border-color: var(--accent); }
   dialog {
     width: min(560px, calc(100vw - 2rem));
     box-sizing: border-box;

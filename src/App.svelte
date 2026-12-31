@@ -5,7 +5,7 @@
   import Setup from "./routes/Setup.svelte";
   import Logs from "./routes/Logs.svelte";
   import Settings from "./routes/Settings.svelte";
-  import Assets from "./routes/Assets.svelte";
+  import { highlightsFor, highlightsKey, markViewed, type Highlights } from "./lib/highlights";
   import Icon from "./lib/components/Icon.svelte";
   import UpdatePrompt from "./lib/components/UpdatePrompt.svelte";
   import { t } from "./lib/i18n/index.svelte";
@@ -20,8 +20,22 @@
   ]);
 
   let tab = $state<Tab>("home");
-  /** The game file editor, opened over the Settings tab. */
-  let assets = $state(false);
+  let highlights = $state<Highlights | null>(null);
+
+  function remember(next: Highlights) {
+    highlights = next;
+    try { localStorage.setItem(highlightsKey, JSON.stringify(next)); } catch { /* session only */ }
+  }
+  $effect(() => {
+    if (!app.info || !app.setup || highlights) return;
+    let saved = null;
+    try { saved = localStorage.getItem(highlightsKey); } catch { /* storage unavailable */ }
+    const records = app.setup.records;
+    remember(highlightsFor(app.info.versions.app, saved, records.resources?.appVersion || records.patch?.appVersion));
+  });
+  function viewed(id: string) {
+    if (highlights?.unread.includes(id)) remember(markViewed(highlights, id));
+  }
   let chosen = false;
 
   onMount(() => {
@@ -38,7 +52,7 @@
   function go(next: Tab) {
     chosen = true;
     tab = next;
-    assets = false;
+    window.scrollTo(0, 0);
   }
 </script>
 
@@ -66,10 +80,8 @@
       <Setup ondone={() => go("home")} onsettings={() => go("settings")} />
     {:else if tab === "logs"}
       <Logs />
-    {:else if assets}
-      <Assets onback={() => (assets = false)} />
     {:else}
-      <Settings onsetup={() => go("setup")} onassets={() => (assets = true)} />
+      <Settings unread={highlights?.unread ?? []} onview={viewed} />
     {/if}
   </main>
 
@@ -82,6 +94,8 @@
           <Icon name={item.id} />
           {#if item.id === "setup" && app.setup && app.setup.step !== "done"}
             <span class="dot" aria-label={t("app.unfinished")}></span>
+          {:else if item.id === "settings" && highlights?.unread.length}
+            <span class="dot new" role="img" aria-label={t("settings.newIn", { version: highlights.version })}></span>
           {/if}
         </span>
         <span class="tab-label">{item.label}</span>
@@ -161,6 +175,7 @@
   nav button.active .tab-icon {
     background: var(--accent-soft);
   }
+  .dot.new { background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
   .dot {
     position: absolute;
     top: 3px;
