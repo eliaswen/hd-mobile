@@ -105,14 +105,14 @@
 {#if data}
   <section class="card cleanup">
     {#each cleanupActions as key (key)}
-      <button class:destructive={key === "captures"} disabled={!allowed(key)} onclick={() => ask(key)}>
+      <button class={{ destructive: key === "captures" }} disabled={!allowed(key)} onclick={() => ask(key)}>
         <Icon name="trash" size={19} /><span>{actions[key].label}</span><bdi>{formatBytes(actions[key].bytes)}</bdi>
       </button>
     {/each}
   </section>
 {/if}
 {#if !stopped}<p class="muted small">{t("common.stopServerFirst")}</p>{/if}
-{#if message}<p role="status" class="notice" class:error={failed} class:ok={!failed}>{message}</p>{/if}
+{#if message}<p role="status" class={["notice", { error: failed, ok: !failed }]}>{message}</p>{/if}
 <section class="card migration">
   <h2>{t("storage.migration")}</h2>
   <p class="small muted">{t("storage.migrationHint")}</p>
@@ -132,7 +132,7 @@
   {#if pending !== "migrate"}<p><strong>{formatBytes(actions[pending].bytes)}</strong></p>{/if}
   <div class="stack">
     <button onclick={() => confirmDialog.close()}>{t("common.cancel")}</button>
-    <button class:danger={pending !== "migrate"} class:primary={pending === "migrate"} disabled={!allowed(pending)} onclick={apply}>{actions[pending].label}</button>
+    <button class={{ danger: pending !== "migrate", primary: pending === "migrate" }} disabled={!allowed(pending)} onclick={apply}>{actions[pending].label}</button>
   </div>
 </dialog>
 

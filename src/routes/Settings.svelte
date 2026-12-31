@@ -248,7 +248,7 @@
   {/if}
   <div class="settings-grid" aria-label={t("common.settings")}>
     {#each tiles as [id, icon, label] (id)}
-      <button class="settings-tile" class:wip={id === "files"} onclick={() => openPanel(id)}>
+      <button class={["settings-tile", { wip: id === "files" }]} onclick={() => openPanel(id)}>
         <span class="tile-icon"><Icon name={icon} size={25} /></span>
         <span>{t(label)}</span>
         {#if unread.includes(id)}<span class="new-dot" role="img" aria-label={newLabel}></span>{/if}

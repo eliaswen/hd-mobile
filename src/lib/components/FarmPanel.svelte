@@ -135,7 +135,7 @@
   {#if farmState?.farms.length}
     <ul>
       {#each farmState.farms as farm (farm.id)}
-        <li class:archived={farm.archived}>
+        <li class={{ archived: farm.archived }}>
           <div class="farm-name">
             <strong>{farm.label || farm.name || t("farm.default")}</strong>
             {#if farm.id === farmState.selected}<span class="tag">{t("farm.selected")}</span>{/if}
