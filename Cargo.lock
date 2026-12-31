@@ -2110,8 +2110,8 @@ dependencies = [
 
 [[package]]
 name = "hd-server"
-version = "0.5.4"
-source = "git+https://github.com/eliaswen/hd-server?tag=0.5.4#41145fdd726f29cc78b1541fecaea5b3c5cbcc6b"
+version = "0.5.5"
+source = "git+https://github.com/eliaswen/hd-server?tag=0.5.5#4f6863081c5f8ff1d108c2547aa903ef374c0db4"
 dependencies = [
  "anyhow",
  "blake2",
@@ -5731,7 +5731,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
