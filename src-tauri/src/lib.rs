@@ -17,6 +17,7 @@ mod settings;
 mod setup;
 mod signing;
 mod steps;
+mod storage;
 mod update;
 
 use std::sync::Arc;
@@ -54,7 +55,7 @@ pub fn run() {
                 tracing::warn!(%error, "could not migrate cached original APK");
             }
             backup::recover_accounts(&paths)?;
-            update::clean(&paths);
+            update::clean_startup(&paths);
             let state = App::new(paths, platform, Arc::clone(&logs), log_control);
             forward_events(handle, &state);
             app.manage(state);
@@ -84,6 +85,11 @@ pub fn run() {
             commands::set_telemetry,
             commands::get_update_check,
             commands::set_update_check,
+            commands::get_auto_download,
+            commands::set_auto_download,
+            commands::update_ready,
+            commands::download_update,
+            commands::cancel_update_download,
             commands::check_update,
             commands::install_update,
             commands::list_assets,

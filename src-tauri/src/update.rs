@@ -23,6 +23,18 @@ const LATEST_URL: &str = "https://api.github.com/repos/eliaswen/hd-mobile/releas
 /// Give up on a download that delivers nothing for this long.
 const STALL: Duration = Duration::from_secs(30);
 
+pub struct UpdateGuard<'a>(&'a AtomicBool);
+impl Drop for UpdateGuard<'_> {
+    fn drop(&mut self) { self.0.store(false, Ordering::Release); }
+}
+pub fn claim_update(slot: &AtomicBool) -> Option<UpdateGuard<'_>> {
+    slot.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).ok().map(|_| UpdateGuard(slot))
+}
+
+pub fn ready(paths: &Paths, apk: &Apk) -> bool {
+    file_sha256(&paths.update_apk()).is_ok_and(|hash| hash == apk.sha256)
+}
+
 /// A published release that is newer than this build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -213,7 +225,7 @@ fn download_with(
     fetch: &mut impl FnMut(&Apk, &Path, &AtomicBool, &mut Forward) -> Result<bool>,
 ) -> Result<bool> {
     let dest = paths.update_apk();
-    if file_sha256(&dest).is_ok_and(|sum| sum == apk.sha256) {
+    if ready(paths, apk) {
         return Ok(true);
     }
     if let Some(delta) = &apk.delta {
@@ -418,16 +430,12 @@ fn file_sha256(path: &Path) -> Result<String> {
     }
 }
 
-/// Delete a downloaded update. Called at start: it is installed or abandoned.
-pub fn clean(paths: &Paths) {
+/// Remove incomplete files at startup, retaining the APK for later verification.
+pub fn clean_startup(paths: &Paths) {
     let apk = paths.update_apk();
     let delta = paths.cache.join("update.delta");
-    for path in [apk.with_extension("partial"), apk, delta.with_extension("partial"), delta] {
-        match std::fs::remove_file(&path) {
-            Ok(()) => tracing::info!(path = %path.display(), "removed downloaded update"),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => tracing::warn!(path = %path.display(), error = %e, "could not remove downloaded update"),
-        }
+    for path in [apk.with_extension("partial"), delta] {
+        let _ = std::fs::remove_file(path);
     }
 }
 
@@ -435,6 +443,7 @@ pub fn clean(paths: &Paths) {
 mod tests {
     use super::*;
     use crate::steps::Sink;
+    use crate::settings::UpdateSettings;
 
     fn answer(tag: &str, asset: &str, digest: &str) -> String {
         format!(
@@ -627,13 +636,43 @@ mod tests {
     }
 
     #[test]
+    fn update_download_is_opt_in_for_existing_and_new_settings() {
+        let old: UpdateSettings = serde_json::from_str(r#"{"check":true}"#).unwrap();
+        assert!(!old.auto_download);
+        assert!(!UpdateSettings::default().auto_download);
+        let enabled: UpdateSettings = serde_json::from_str(r#"{"autoDownload":true}"#).unwrap();
+        assert!(enabled.auto_download);
+    }
+
+    #[test]
+    fn update_operation_excludes_download_install_and_cleanup_until_dropped() {
+        let slot = AtomicBool::new(false);
+        let guard = claim_update(&slot).unwrap();
+        assert!(claim_update(&slot).is_none());
+        drop(guard);
+        assert!(claim_update(&slot).is_some());
+    }
+
+    #[test]
+    fn startup_cleanup_preserves_verified_download_for_reuse() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::new(dir.path(), dir.path());
+        std::fs::write(paths.update_apk(), DATA).unwrap();
+        std::fs::write(paths.update_apk().with_extension("partial"), b"partial").unwrap();
+        clean_startup(&paths);
+        assert_eq!(std::fs::read(paths.update_apk()).unwrap(), DATA);
+        assert!(!paths.update_apk().with_extension("partial").exists());
+        assert!(download(&paths, &apk(), &AtomicBool::new(false), &mut forward()).unwrap());
+    }
+
+    #[test]
     fn removes_abandoned_patch_and_apk_files() {
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::new(dir.path(), dir.path());
         for name in ["update.apk", "update.delta", "update.partial"] {
             std::fs::write(dir.path().join(name), b"abandoned").unwrap();
         }
-        clean(&paths);
+        crate::storage::cleanup(&paths).unwrap();
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 
@@ -664,7 +703,7 @@ mod tests {
         assert_eq!(std::fs::read(&dest).unwrap(), DATA);
         // The URL is empty, so this would fail if it downloaded again.
         assert!(download(&paths, &apk(), &cancel, &mut forward()).unwrap());
-        clean(&paths);
+        crate::storage::cleanup(&paths).unwrap();
         assert!(!dest.exists());
     }
 

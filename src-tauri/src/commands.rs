@@ -449,11 +449,55 @@ pub fn get_update_check(state: State<'_, App>) -> bool {
 
 #[tauri::command]
 pub fn set_update_check(state: State<'_, App>, enabled: bool) -> CmdResult<()> {
+    let _busy = state.begin("Settings").map_err(|e| fail("settings", e))?;
     state
         .update(|s| s.updates.check = enabled)
         .map_err(|e| fail("settings", e))?;
     tracing::info!(enabled, "update checks");
+    if !enabled { state.update_cancel.store(true, Ordering::SeqCst); }
     Ok(())
+}
+
+#[tauri::command]
+pub fn get_auto_download(state: State<'_, App>) -> bool {
+    state.settings_error.is_none() && state.settings().updates.auto_download
+}
+
+#[tauri::command]
+pub fn set_auto_download(state: State<'_, App>, enabled: bool) -> CmdResult<()> {
+    state.update(|s| s.updates.auto_download = enabled).map_err(|e| fail("settings", e))?;
+    if !enabled { state.update_cancel.store(true, Ordering::SeqCst); }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn update_ready(state: State<'_, App>) -> CmdResult<bool> {
+    let _guard = update::claim_update(&state.update_busy).ok_or_else(|| fail("update", anyhow!(Message::Busy)))?;
+    let apk = state.update.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|r| r.apk.clone());
+    let paths = state.paths.clone();
+    blocking(move || Ok(apk.as_ref().is_some_and(|apk| update::ready(&paths, apk))))
+        .await.map_err(|e| fail("update", e))
+}
+
+#[tauri::command]
+pub async fn download_update<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<bool> {
+    if !state.platform.is_android() || state.settings_error.is_some() || !state.settings().updates.check || !state.settings().updates.auto_download {
+        return Ok(false);
+    }
+    let _guard = update::claim_update(&state.update_busy).ok_or_else(|| fail("update", anyhow!(Message::Busy)))?;
+    let apk = state.update.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|r| r.apk.clone())
+        .ok_or_else(|| fail("update", anyhow!(Message::NoUpdate)))?;
+    let paths = state.paths.clone();
+    let cancel = Arc::clone(&state.update_cancel);
+    cancel.store(false, Ordering::SeqCst);
+    let sink = progress_sink(&app);
+    blocking(move || update::download(&paths, &apk, &cancel, &mut Forward::new("update", sink)))
+        .await.map_err(|e| fail("download update", e))
+}
+
+#[tauri::command]
+pub fn cancel_update_download(state: State<'_, App>) {
+    state.update_cancel.store(true, Ordering::SeqCst);
 }
 
 /// Look for a newer release. An `automatic` check does nothing when the user
@@ -486,6 +530,7 @@ pub async fn check_update(state: State<'_, App>, automatic: bool) -> CmdResult<O
 /// installer, which closes this app to replace it.
 #[tauri::command]
 pub async fn install_update<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<UpdateOutcome> {
+    let _guard = update::claim_update(&state.update_busy).ok_or_else(|| fail("update", anyhow!(Message::Busy)))?;
     let _busy = state.begin("Update").map_err(|e| fail("update", e))?;
     let apk = match state.update.lock() {
         Ok(update) => update.clone(),

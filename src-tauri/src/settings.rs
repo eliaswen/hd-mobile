@@ -50,11 +50,13 @@ impl Default for Settings {
 pub struct UpdateSettings {
     /// Ask GitHub for a newer hd-mobile whenever the app starts.
     pub check: bool,
+    /// Download verified updates after an automatic check; never install them.
+    pub auto_download: bool,
 }
 
 impl Default for UpdateSettings {
     fn default() -> Self {
-        Self { check: true }
+        Self { check: true, auto_download: false }
     }
 }
 

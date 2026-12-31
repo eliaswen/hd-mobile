@@ -31,6 +31,8 @@ pub struct App {
     pub install_cancel: Arc<AtomicBool>,
     /// The newer release found by the last update check.
     pub update: Mutex<Option<Release>>,
+    pub update_busy: AtomicBool,
+    pub update_cancel: Arc<AtomicBool>,
 }
 
 /// Releases the busy flag when dropped.
@@ -65,6 +67,8 @@ impl App {
             busy: Mutex::new(None),
             install_cancel: Arc::new(AtomicBool::new(false)),
             update: Mutex::new(None),
+            update_busy: AtomicBool::new(false),
+            update_cancel: Arc::new(AtomicBool::new(false)),
         }
     }
 
