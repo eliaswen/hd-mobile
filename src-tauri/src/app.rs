@@ -33,6 +33,7 @@ pub struct App {
     pub update: Mutex<Option<Release>>,
     pub update_busy: AtomicBool,
     pub update_cancel: Arc<AtomicBool>,
+    pub farm_cache: Mutex<Option<crate::farms::FarmState>>,
 }
 
 /// Releases the busy flag when dropped.
@@ -56,11 +57,21 @@ impl App {
             }
         };
         log_control.set_level(settings.server.log_level);
+        let settings = Arc::new(Mutex::new(settings));
+        let snapshot_settings = Arc::clone(&settings);
+        let snapshot_paths = paths.clone();
+        let readable = settings_error.is_none();
+        let hook = Arc::new(move || {
+            if !readable { anyhow::bail!("settings could not be loaded; automatic snapshot skipped"); }
+            let settings = snapshot_settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            if !settings.snapshots.enabled { return Ok(None); }
+            crate::snapshot::create(&snapshot_paths, &settings, "stop").map(Some)
+        });
         Self {
             paths,
-            server: ServerManager::new(Arc::clone(&platform)),
+            server: ServerManager::with_snapshot_hook(Arc::clone(&platform), Some(hook)),
             platform,
-            settings: Arc::new(Mutex::new(settings)),
+            settings,
             settings_error,
             logs,
             log_control,
@@ -69,6 +80,7 @@ impl App {
             update: Mutex::new(None),
             update_busy: AtomicBool::new(false),
             update_cancel: Arc::new(AtomicBool::new(false)),
+            farm_cache: Mutex::new(None),
         }
     }
 
@@ -98,6 +110,7 @@ impl App {
     /// Replace all settings (backup import).
     pub fn replace_settings(&self, new: Settings) {
         self.log_control.set_level(new.server.log_level);
+        *self.farm_cache.lock().unwrap_or_else(|e| e.into_inner()) = None;
         match self.settings.lock() {
             Ok(mut settings) => *settings = new,
             Err(poisoned) => *poisoned.into_inner() = new,
@@ -122,6 +135,9 @@ impl App {
         if let Some(running) = *busy {
             tracing::warn!(running, task, "another task is running");
             bail!(Message::Busy);
+        }
+        if self.paths.files.join("migration-journal.json").try_exists()? {
+            bail!("An interrupted save migration requires an app restart for recovery");
         }
         *busy = Some(task);
         Ok(BusyGuard(&self.busy))

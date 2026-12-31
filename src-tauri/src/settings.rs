@@ -32,6 +32,8 @@ pub struct Settings {
     pub server: ServerSettings,
     pub setup: SetupRecords,
     pub updates: UpdateSettings,
+    pub snapshots: SnapshotSettings,
+    pub farms: crate::farms::Profiles,
 }
 
 impl Default for Settings {
@@ -41,7 +43,22 @@ impl Default for Settings {
             server: ServerSettings::default(),
             setup: SetupRecords::default(),
             updates: UpdateSettings::default(),
+            snapshots: SnapshotSettings::default(),
+            farms: crate::farms::Profiles::default(),
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SnapshotSettings { pub enabled: bool, pub retention: u32, pub max_bytes: u64 }
+impl Default for SnapshotSettings {
+    fn default() -> Self { Self { enabled: true, retention: 5, max_bytes: 256 * 1024 * 1024 } }
+}
+impl SnapshotSettings {
+    pub fn validate(&self) -> Result<()> {
+        if !(1..=100).contains(&self.retention) || !(1..=512 * 1024 * 1024).contains(&self.max_bytes) { bail!("invalid snapshot retention or size limit"); }
+        Ok(())
     }
 }
 
@@ -163,6 +180,7 @@ impl Settings {
         let settings: Settings =
             serde_json::from_value(value).context("settings.json does not match the schema")?;
         settings.server.validate().context("settings.json has invalid server settings")?;
+        settings.snapshots.validate().context("settings.json has invalid snapshot settings")?;
         Ok((settings, migrated))
     }
 

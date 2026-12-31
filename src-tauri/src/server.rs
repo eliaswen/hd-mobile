@@ -97,10 +97,16 @@ fn from_status(status: &hd_server::ServerStatus) -> Activity {
 pub type IdleLimit = Arc<dyn Fn() -> Option<Duration> + Send + Sync>;
 
 pub struct ServerManager {
-    inner: Mutex<Inner>,
+    inner: Arc<Mutex<Inner>>,
     status: watch::Sender<ServerStatus>,
     platform: Arc<dyn Platform>,
+    snapshot_hook: Option<Arc<dyn Fn() -> Result<Option<crate::snapshot::SnapshotInfo>> + Send + Sync>>,
+    snapshot_status: std::sync::Mutex<SnapshotStatus>,
 }
+
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SnapshotStatus { pub last_completed: Option<crate::snapshot::SnapshotInfo>, pub last_error: Option<String> }
 
 #[derive(Default)]
 struct Inner {
@@ -109,14 +115,21 @@ struct Inner {
 }
 
 impl ServerManager {
-    pub fn new(platform: Arc<dyn Platform>) -> Arc<Self> {
+    #[cfg(test)]
+    pub fn new(platform: Arc<dyn Platform>) -> Arc<Self> { Self::with_snapshot_hook(platform, None) }
+
+    pub fn with_snapshot_hook(platform: Arc<dyn Platform>, snapshot_hook: Option<Arc<dyn Fn() -> Result<Option<crate::snapshot::SnapshotInfo>> + Send + Sync>>) -> Arc<Self> {
         let (status, _) = watch::channel(ServerStatus::new(ServerState::Stopped { idle_minutes: None }));
         Arc::new(Self {
-            inner: Mutex::new(Inner::default()),
+            inner: Arc::new(Mutex::new(Inner::default())),
             status,
             platform,
+            snapshot_hook,
+            snapshot_status: std::sync::Mutex::new(SnapshotStatus::default()),
         })
     }
+
+    pub fn snapshot_status(&self) -> SnapshotStatus { self.snapshot_status.lock().unwrap_or_else(|e| e.into_inner()).clone() }
 
     pub fn status(&self) -> ServerStatus {
         self.status.borrow().clone()
@@ -139,7 +152,7 @@ impl ServerManager {
     pub async fn start(
         self: &Arc<Self>,
         paths: &Paths,
-        settings: &ServerSettings,
+        settings: &crate::settings::Settings,
         patched_key: Option<&str>,
         notification: NotificationText,
         idle_limit: IdleLimit,
@@ -167,7 +180,7 @@ impl ServerManager {
         self: &Arc<Self>,
         inner: &mut Inner,
         paths: &Paths,
-        settings: &ServerSettings,
+        settings: &crate::settings::Settings,
         patched_key: Option<&str>,
         notification: &NotificationText,
         idle_limit: IdleLimit,
@@ -192,7 +205,8 @@ impl ServerManager {
                 .start_service(&notification.channel, &notification.title, &notification.starting)?;
         }
 
-        let mut options = server_options(paths, settings);
+        let mut options = server_options(paths, &settings.server);
+        options.hd_mobile_farm = Some(crate::farms::parse_id(&settings.farms.selected)?);
         // Replaces `ASSET_URL` with the server's own copy of the game's files.
         options.updates = crate::assets::updates(paths).context("loading the game files")?;
         let server = hd_server::Server::start(options)
@@ -226,7 +240,7 @@ impl ServerManager {
     /// Stop the server and the foreground service. `idle_minutes` is
     /// set when the stop was not the user's but the idle auto-stop.
     pub async fn stop(&self, idle_minutes: Option<u64>) -> Result<()> {
-        let mut inner = self.inner.lock().await;
+        let mut inner = Arc::clone(&self.inner).lock_owned().await;
         if let Some(monitor) = inner.monitor.take() {
             monitor.abort();
         }
@@ -242,6 +256,28 @@ impl ServerManager {
         }
         match result {
             Ok(()) => {
+                if let Some(hook) = &self.snapshot_hook {
+                    let hook = Arc::clone(hook);
+                    // The worker owns the guard, even if the awaiting task is cancelled.
+                    let result = tokio::task::spawn_blocking(move || {
+                        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hook()))
+                            .unwrap_or_else(|_| Err(anyhow::anyhow!("snapshot worker panicked")));
+                        (inner, outcome)
+                    }).await;
+                    let (guard, outcome) = match result {
+                        Ok((guard, outcome)) => (Some(guard), outcome),
+                        Err(error) => (Some(Arc::clone(&self.inner).lock_owned().await), Err(anyhow::anyhow!("snapshot worker failed: {error}"))),
+                    };
+                    match outcome {
+                        Ok(Some(info)) => { let mut s = self.snapshot_status.lock().unwrap_or_else(|e| e.into_inner()); s.last_completed = Some(info); s.last_error = None; }
+                        Ok(None) => {},
+                        Err(error) => { tracing::error!(error = format!("{error:#}"), "automatic snapshot failed"); self.snapshot_status.lock().unwrap_or_else(|e| e.into_inner()).last_error = Some(format!("{error:#}")); }
+                    }
+                    tracing::info!(idle_minutes, "server stopped");
+                    self.set(ServerState::Stopped { idle_minutes });
+                    drop(guard);
+                    return Ok(());
+                }
                 tracing::info!(idle_minutes, "server stopped");
                 self.set(ServerState::Stopped { idle_minutes });
                 Ok(())
@@ -319,6 +355,7 @@ async fn monitor(manager: Arc<ServerManager>, idle_limit: IdleLimit) {
 /// The server's options: the fixed loopback setup plus the user's settings.
 pub fn server_options(paths: &Paths, settings: &ServerSettings) -> hd_server::Options {
     let mut options = paths.server_options();
+    if let Ok(resources) = std::fs::canonicalize(&options.resources_dir) { options.resources_dir = resources; }
     // Both keep their files in `Paths::accounts_dir`, which backups copy.
     options.storage_backend = Some(match settings.storage {
         Storage::File => hd_server::BackendKind::File,
@@ -443,7 +480,7 @@ mod tests {
         let mock = Arc::new(Mock::default());
         let manager = ServerManager::new(mock.clone());
         let error = manager
-            .start(&paths, &ServerSettings::default(), None, NotificationText::default(), Arc::new(|| None))
+            .start(&paths, &crate::settings::Settings::default(), None, NotificationText::default(), Arc::new(|| None))
             .await
             .unwrap_err();
         assert_eq!(error, Message::ResourcesMissing.into());
@@ -460,7 +497,7 @@ mod tests {
         std::fs::create_dir_all(paths.resources_dir()).unwrap();
         let manager = ServerManager::new(Arc::new(Mock::default()));
         let error = manager
-            .start(&paths, &ServerSettings::default(), Some("00"), NotificationText::default(), Arc::new(|| None))
+            .start(&paths, &crate::settings::Settings::default(), Some("00"), NotificationText::default(), Arc::new(|| None))
             .await
             .unwrap_err();
         assert_eq!(error, Message::ServerKeyChanged.into());

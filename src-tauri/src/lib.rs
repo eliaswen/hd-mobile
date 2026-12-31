@@ -7,15 +7,18 @@ mod app;
 mod assets;
 mod backup;
 mod commands;
+mod farms;
 mod idle;
 mod logging;
 mod message;
+mod migration;
 mod paths;
 mod platform;
 mod server;
 mod settings;
 mod setup;
 mod signing;
+mod snapshot;
 mod steps;
 mod storage;
 mod update;
@@ -54,6 +57,7 @@ pub fn run() {
             if let Err(error) = paths.migrate_picked_apk() {
                 tracing::warn!(%error, "could not migrate cached original APK");
             }
+            migration::recover(&paths)?;
             backup::recover_accounts(&paths)?;
             update::clean_startup(&paths);
             let state = App::new(paths, platform, Arc::clone(&logs), log_control);
@@ -102,6 +106,24 @@ pub fn run() {
             commands::backup_pick,
             commands::backup_import,
             commands::backup_discard,
+            commands::snapshot_settings,
+            commands::set_snapshot_settings,
+            commands::snapshot_status,
+            commands::snapshot_list,
+            commands::snapshot_latest,
+            commands::snapshot_create,
+            commands::snapshot_delete,
+            commands::snapshot_restore,
+            commands::storage_breakdown,
+            commands::storage_cleanup,
+            commands::storage_clear_captures,
+            commands::farm_list,
+            commands::farm_create,
+            commands::farm_duplicate,
+            commands::farm_rename,
+            commands::farm_select,
+            commands::farm_archive,
+            commands::storage_migrate,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

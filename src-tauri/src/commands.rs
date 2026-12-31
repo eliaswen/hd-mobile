@@ -116,6 +116,7 @@ pub async fn setup_state(state: State<'_, App>) -> CmdResult<SetupView> {
 
 #[tauri::command]
 pub async fn redo_step(state: State<'_, App>, step: Step) -> CmdResult<SetupView> {
+    let _busy = state.begin("Settings").map_err(|e| fail("settings", e))?;
     state
         .update(|s| s.setup.redo(step))
         .map_err(|e| fail("redo step", e))?;
@@ -387,7 +388,7 @@ async fn start_server(state: &App, notification: NotificationText) -> CmdResult<
     let patched_key = settings.setup.patch.as_ref().map(|p| p.server_key.clone());
     state
         .server
-        .start(&state.paths, &settings.server, patched_key.as_deref(), notification, state.idle_limit())
+        .start(&state.paths, &settings, patched_key.as_deref(), notification, state.idle_limit())
         .await?;
     Ok(settings.server.launch_game)
 }
@@ -421,9 +422,15 @@ pub fn get_settings(state: State<'_, App>) -> ServerSettings {
     state.settings().server
 }
 
+fn validate_settings_update(old: &ServerSettings, new: &ServerSettings) -> Result<()> {
+    anyhow::ensure!(old.storage == new.storage, "Use storage migration to change the save backend");
+    new.validate()
+}
+
 #[tauri::command]
 pub fn update_settings(state: State<'_, App>, server: ServerSettings) -> CmdResult<ServerSettings> {
-    server.validate().map_err(|e| fail("settings", e))?;
+    let _busy = state.begin("Settings").map_err(|e| fail("settings", e))?;
+    validate_settings_update(&state.settings().server, &server).map_err(|e| fail("settings", e))?;
     let level = server.log_level;
     state
         .update(|s| s.server = server.clone())
@@ -436,6 +443,7 @@ pub fn update_settings(state: State<'_, App>, server: ServerSettings) -> CmdResu
 /// Save telemetry independently of unsaved server form edits.
 #[tauri::command]
 pub fn set_telemetry(state: State<'_, App>, enabled: bool) -> CmdResult<()> {
+    let _busy = state.begin("Settings").map_err(|e| fail("settings", e))?;
     state
         .update(|s| s.server.no_telemetry = !enabled)
         .map_err(|e| fail("settings", e))
@@ -759,11 +767,14 @@ pub async fn backup_import(state: State<'_, App>, passphrase: Option<String>) ->
     if state.server.is_running().await {
         return Err(fail("restore", anyhow!(Message::StopServerForRestore)));
     }
+    if let Some(error) = &state.settings_error { return Err(fail("restore", anyhow!("current settings are unreadable: {error}"))); }
     let paths = state.paths.clone();
+    let current = state.settings();
     let (settings, contents) = blocking(move || {
         let data = std::fs::read(paths.pending_import()).context(Message::BackupGone)?;
         let restore = backup::read(&data, passphrase.as_deref())?;
         let contents = restore.contents.clone();
+        crate::snapshot::create(&paths, &current, "preRestore").context("creating pre-restore snapshot")?;
         let settings = restore.apply(&paths)?;
         let _ = std::fs::remove_file(paths.pending_import());
         Ok((settings, contents))
@@ -780,9 +791,206 @@ pub fn backup_discard(state: State<'_, App>) {
     let _ = std::fs::remove_file(state.paths.pending_import());
 }
 
+/// Configuration is independent of the server-settings form.
+#[tauri::command]
+pub fn snapshot_settings(state: State<'_, App>) -> crate::settings::SnapshotSettings { state.settings().snapshots }
+
+#[tauri::command]
+pub fn set_snapshot_settings(state: State<'_, App>, settings: crate::settings::SnapshotSettings) -> CmdResult<crate::settings::SnapshotSettings> {
+    let _busy = state.begin("Settings").map_err(|e| fail("settings", e))?;
+    settings.validate().map_err(|e| fail("snapshot settings", e))?;
+    state.update(|s| s.snapshots = settings.clone()).map_err(|e| fail("snapshot settings", e))?;
+    Ok(settings)
+}
+
+#[tauri::command]
+pub fn snapshot_status(state: State<'_, App>) -> crate::server::SnapshotStatus { state.server.snapshot_status() }
+
+#[tauri::command]
+pub async fn snapshot_latest(state: State<'_, App>) -> CmdResult<Option<crate::snapshot::SnapshotInfo>> {
+    let paths = state.paths.clone();
+    blocking(move || crate::snapshot::latest(&paths)).await.map_err(|e| fail("snapshots", e))
+}
+
+#[tauri::command]
+pub async fn snapshot_list(state: State<'_, App>) -> CmdResult<Vec<crate::snapshot::SnapshotInfo>> {
+    let _busy = state.begin("Snapshots").map_err(|e| fail("snapshots", e))?;
+    // Wait for a stop's snapshot to complete before reading its directory.
+    if state.server.is_running().await { return Err(fail("snapshots", anyhow!(Message::StopServerForExport))); }
+    let paths = state.paths.clone();
+    blocking(move || crate::snapshot::list(&paths)).await.map_err(|e| fail("snapshots", e))
+}
+
+#[tauri::command]
+pub async fn snapshot_create(state: State<'_, App>) -> CmdResult<crate::snapshot::SnapshotInfo> {
+    let _busy = state.begin("Snapshot").map_err(|e| fail("snapshot", e))?;
+    if state.server.is_running().await { return Err(fail("snapshot", anyhow!(Message::StopServerForExport))); }
+    if let Some(error) = &state.settings_error { return Err(fail("snapshot", anyhow!("current settings are unreadable: {error}"))); }
+    let paths = state.paths.clone(); let settings = state.settings();
+    blocking(move || crate::snapshot::create(&paths, &settings, "manual")).await.map_err(|e| fail("snapshot", e))
+}
+
+#[tauri::command]
+pub async fn snapshot_delete(state: State<'_, App>, id: String) -> CmdResult<()> {
+    let _busy = state.begin("Snapshot").map_err(|e| fail("snapshot", e))?;
+    if state.server.is_running().await { return Err(fail("snapshots", anyhow!(Message::StopServerForExport))); }
+    crate::snapshot::delete(&state.paths, &id).map_err(|e| fail("snapshot", e))
+}
+
+#[tauri::command]
+pub async fn snapshot_restore(state: State<'_, App>, id: String) -> CmdResult<backup::Contents> {
+    let _busy = state.begin("Restore").map_err(|e| fail("restore", e))?;
+    if state.server.is_running().await { return Err(fail("restore", anyhow!(Message::StopServerForRestore))); }
+    if let Some(error) = &state.settings_error { return Err(fail("restore", anyhow!("current settings are unreadable: {error}"))); }
+    let paths = state.paths.clone(); let current = state.settings();
+    let (settings, contents) = blocking(move || {
+        let restore = crate::snapshot::read(&paths, &id)?;
+        let contents = restore.contents.clone();
+        crate::snapshot::create_protected(&paths, &current, "preRestore", Some(&id)).context("creating pre-restore snapshot")?;
+        Ok((restore.apply(&paths)?, contents))
+    }).await.map_err(|e| fail("restore", e))?;
+    state.replace_settings(settings);
+    Ok(contents)
+}
+
+#[tauri::command]
+pub async fn farm_list(state: State<'_, App>) -> CmdResult<crate::farms::FarmState> {
+    let _busy = state.begin("Farms").map_err(|e| fail("farms", e))?;
+    let settings = state.settings();
+    if state.server.is_running().await {
+        let cached = state.farm_cache.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if let Some(cached) = cached.filter(|c| c.selected == settings.farms.selected && c.storage == settings.server.storage) { return Ok(cached); }
+        return Ok(crate::farms::FarmState { selected: settings.farms.selected, farms: Vec::new(), storage: settings.server.storage });
+    }
+    let paths = state.paths.clone();
+    let result = blocking(move || crate::farms::list(&paths, &settings)).await.map_err(|e| fail("farms", e))?;
+    *state.farm_cache.lock().unwrap_or_else(|e| e.into_inner()) = Some(result.clone());
+    Ok(result)
+}
+
+async fn farm_change(state: &App, change: impl FnOnce(&crate::paths::Paths, &mut crate::settings::Settings) -> Result<crate::farms::FarmState> + Send + 'static) -> CmdResult<crate::farms::FarmState> {
+    let _busy = state.begin("Farms").map_err(|e| fail("farms", e))?;
+    if state.server.is_running().await { return Err(fail("farms", anyhow!(Message::StopServerForExport))); }
+    if let Some(error) = &state.settings_error { return Err(fail("farms", anyhow!("current settings are unreadable: {error}"))); }
+    let paths = state.paths.clone();
+    let mut settings = state.settings();
+    let (result, profiles) = blocking(move || {
+        let result = change(&paths, &mut settings)?;
+        Ok((result, settings.farms))
+    }).await.map_err(|e| fail("farms", e))?;
+    state.update(|s| s.farms = profiles).map_err(|e| fail("farms", e))?;
+    *state.farm_cache.lock().unwrap_or_else(|e| e.into_inner()) = Some(result.clone());
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn farm_create(state: State<'_, App>, label: String) -> CmdResult<crate::farms::FarmState> {
+    farm_change(&state, move |p, s| crate::farms::create(p, s, label)).await
+}
+#[tauri::command]
+pub async fn farm_duplicate(state: State<'_, App>, id: String, label: String) -> CmdResult<crate::farms::FarmState> {
+    farm_change(&state, move |p, s| crate::farms::duplicate(p, s, &id, label)).await
+}
+#[tauri::command]
+pub async fn farm_rename(state: State<'_, App>, id: String, label: String) -> CmdResult<crate::farms::FarmState> {
+    farm_change(&state, move |p, s| crate::farms::rename(p, s, &id, label)).await
+}
+#[tauri::command]
+pub async fn farm_select(state: State<'_, App>, id: String) -> CmdResult<crate::farms::FarmState> {
+    farm_change(&state, move |p, s| crate::farms::select(p, s, &id)).await
+}
+#[tauri::command]
+pub async fn farm_archive(state: State<'_, App>, id: String, archived: bool) -> CmdResult<crate::farms::FarmState> {
+    farm_change(&state, move |p, s| crate::farms::archive(p, s, &id, archived)).await
+}
+
+#[tauri::command]
+pub async fn storage_migrate(state: State<'_, App>, target: crate::settings::Storage) -> CmdResult<crate::farms::FarmState> {
+    migrate_app(&state, target).await
+}
+
+async fn migrate_app(state: &App, target: crate::settings::Storage) -> CmdResult<crate::farms::FarmState> {
+    let _busy = state.begin("Storage migration").map_err(|e| fail("storage migration", e))?;
+    if state.server.is_running().await { return Err(fail("storage migration", anyhow!(Message::StopServerForExport))); }
+    if let Some(error) = &state.settings_error { return Err(fail("storage migration", anyhow!("current settings are unreadable: {error}"))); }
+    let paths = state.paths.clone();
+    let mut settings = state.settings();
+    let (result, updated) = blocking(move || {
+        let result = crate::migration::migrate(&paths, &mut settings, target);
+        Ok((result, settings))
+    }).await.map_err(|e| fail("storage migration", e))?;
+    state.replace_settings(updated);
+    let result = result.map_err(|e| fail("storage migration", e))?;
+    *state.farm_cache.lock().unwrap_or_else(|e| e.into_inner()) = Some(result.clone());
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn storage_breakdown(state: State<'_, App>) -> CmdResult<crate::storage::StorageBreakdown> {
+    let _busy = state.begin("Storage").map_err(|e| fail("storage", e))?;
+    let _ = state.server.is_running().await;
+    let paths = state.paths.clone();
+    blocking(move || crate::storage::breakdown(&paths)).await.map_err(|e| fail("storage", e))
+}
+
+#[tauri::command]
+pub async fn storage_clear_captures(state: State<'_, App>) -> CmdResult<u64> {
+    let _busy = state.begin("Clear captures").map_err(|e| fail("clear captures", e))?;
+    if state.server.is_running().await {
+        return Err(fail("clear captures", anyhow!(Message::StopServerForExport)));
+    }
+    let paths = state.paths.clone();
+    blocking(move || crate::storage::clear_captures(&paths)).await.map_err(|e| fail("clear captures", e))
+}
+
+#[tauri::command]
+pub async fn storage_cleanup<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> CmdResult<u64> {
+    let _guard = update::claim_update(&state.update_busy).ok_or_else(|| fail("storage", anyhow!(Message::Busy)))?;
+    let _busy = state.begin("Storage cleanup").map_err(|e| fail("storage", e))?;
+    let paths = state.paths.clone();
+    let result = blocking(move || crate::storage::cleanup(&paths)).await.map_err(|e| fail("storage cleanup", e));
+    let _ = app.emit("update-cleaned", ());
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn farm_change_persists_selection_and_rejects_bad_mutation() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = crate::paths::Paths::new(dir.path().join("files"), dir.path().join("cache"));
+        std::fs::create_dir_all(paths.server_dir()).unwrap();
+        std::os::unix::fs::symlink(concat!(env!("CARGO_MANIFEST_DIR"), "/../../hd-server/resources"), paths.resources_dir()).unwrap();
+        let (logs, control) = crate::logging::init(Default::default());
+        let app = App::new(paths.clone(), Arc::new(crate::platform::Desktop), logs, control);
+        let first = farm_change(&app, |p, s| crate::farms::create(p, s, "Boundary".into())).await.unwrap();
+        assert_eq!(crate::settings::Settings::load(&paths.settings()).unwrap().farms.selected, first.selected);
+        let previous = app.settings();
+        assert!(farm_change(&app, |p, s| crate::farms::archive(p, s, &s.farms.selected.clone(), true)).await.is_err());
+        assert_eq!(app.settings(), previous);
+        assert_eq!(crate::settings::Settings::load(&paths.settings()).unwrap(), previous);
+        app.update(|s| s.snapshots.max_bytes = 1).unwrap();
+        assert!(migrate_app(&app, crate::settings::Storage::Sqlite).await.is_err());
+        assert_eq!(app.settings().server.storage, crate::settings::Storage::File);
+        app.update(|s| s.snapshots.max_bytes = 256 * 1024 * 1024).unwrap();
+        let sqlite = migrate_app(&app, crate::settings::Storage::Sqlite).await.unwrap();
+        assert_eq!(sqlite.selected, first.selected);
+        let file = migrate_app(&app, crate::settings::Storage::File).await.unwrap();
+        assert_eq!(file.selected, first.selected);
+        assert_eq!(crate::settings::Settings::load(&paths.settings()).unwrap(), app.settings());
+    }
+
+    #[test]
+    fn settings_form_rejects_backend_switch() {
+        let old = ServerSettings::default();
+        let mut next = old.clone();
+        next.storage = crate::settings::Storage::Sqlite;
+        assert!(validate_settings_update(&old, &next).is_err());
+        assert!(validate_settings_update(&old, &old).is_ok());
+    }
 
     #[tokio::test]
     async fn start_is_busy_during_backup_and_restore() {
@@ -790,7 +998,7 @@ mod tests {
         let paths = crate::paths::Paths::new(dir.path(), dir.path().join("cache"));
         let (logs, control) = crate::logging::init(Default::default());
         let app = App::new(paths, Arc::new(crate::platform::Desktop), logs, control);
-        for task in ["Backup", "Restore"] {
+        for task in ["Backup", "Restore", "Snapshot", "Snapshots", "Storage cleanup"] {
             let _guard = app.begin(task).unwrap();
             let error = start_server(&app, NotificationText::default()).await.unwrap_err();
             assert_eq!(error.message, Some(Message::Busy));
