@@ -208,13 +208,7 @@ pub async fn pick_apk<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> C
         let size = file.metadata().ok().map(|m| m.len()).filter(|n| *n > 0);
         let mut forward = Forward::new("copy", sink);
         forward.report(Message::CopyingApk);
-        let copied = steps::copy_apk(file, size, &dest, &mut forward)?;
-        forward.report(Message::CheckingApk);
-        let verdict = steps::inspect(&dest, &abis);
-        if !matches!(verdict, ApkVerdict::Supported { .. }) {
-            let _ = std::fs::remove_file(&dest);
-        }
-        Ok((copied, verdict))
+        steps::pick_apk(file, size, &dest, &abis, &mut forward)
     })
     .await;
     let (size, verdict) = result.map_err(|e| fail("pick APK", e))?;
@@ -270,8 +264,8 @@ pub async fn run_patch<R: Runtime>(app: AppHandle<R>, state: State<'_, App>) -> 
     Ok(record)
 }
 
-/// Delete the patched APK once every step is done. The picked one stays in the
-/// cache, so that setup can run again after an update without asking for it.
+/// Delete the patched APK once every step is done. The original stays in files
+/// so setup can run again after an update without asking for it.
 fn finish_if_done(state: &App) {
     if state.settings().setup.next_step(state.files(), &BUILD) == Step::Done {
         state.remove_patched_apk();

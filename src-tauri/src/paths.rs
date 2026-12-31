@@ -1,5 +1,5 @@
 //! Where the app keeps its files. Everything lives in app-private storage:
-//! `files/` for state that must survive, `cache/` for the APKs.
+//! `files/` for state that must survive, `cache/` for temporary APKs.
 
 use std::path::{Path, PathBuf};
 
@@ -70,10 +70,34 @@ impl Paths {
         self.files.join("settings.json")
     }
 
-    /// The APK the user picked, copied out of the content provider. It stays
-    /// after setup, until the user or Android clears the cache.
+    /// The original APK persists for future setup runs.
     pub fn picked_apk(&self) -> PathBuf {
-        self.cache.join("picked.apk")
+        self.files.join("picked.apk")
+    }
+
+    /// Copy the legacy cached original without ever replacing a persistent one.
+    pub fn migrate_picked_apk(&self) -> std::io::Result<()> {
+        let source = self.cache.join("picked.apk");
+        let meta = match std::fs::symlink_metadata(&source) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        if !meta.is_file() || self.picked_apk().symlink_metadata().is_ok() { return Ok(()); }
+        std::fs::create_dir_all(&self.files)?;
+        let mut input = std::fs::File::open(&source)?;
+        let mut temp = tempfile::NamedTempFile::new_in(&self.files)?;
+        std::io::copy(&mut input, &mut temp)?;
+        temp.as_file().sync_all()?;
+        match temp.persist_noclobber(self.picked_apk()) {
+            Ok(_) => {
+                #[cfg(unix)] std::fs::File::open(&self.files)?.sync_all()?;
+                std::fs::remove_file(source)?;
+                Ok(())
+            }
+            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+            Err(e) => Err(e.error),
+        }
     }
 
     /// The patched APK, waiting to be installed.
@@ -89,5 +113,31 @@ impl Paths {
     /// A backup picked for import, waiting for its passphrase.
     pub fn pending_import(&self) -> PathBuf {
         self.cache.join("import.backup")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_original_is_migrated_without_overwriting_existing() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = Paths::new(d.path().join("files"), d.path().join("cache"));
+        std::fs::create_dir_all(&paths.cache).unwrap();
+        std::fs::write(paths.cache.join("picked.apk"), b"legacy").unwrap();
+        paths.migrate_picked_apk().unwrap();
+        assert_eq!(std::fs::read(paths.picked_apk()).unwrap(), b"legacy");
+        assert!(!paths.cache.join("picked.apk").exists());
+        std::fs::write(paths.cache.join("picked.apk"), b"new legacy").unwrap();
+        paths.migrate_picked_apk().unwrap();
+        assert_eq!(std::fs::read(paths.picked_apk()).unwrap(), b"legacy");
+        assert_eq!(std::fs::read(paths.cache.join("picked.apk")).unwrap(), b"new legacy");
+    }
+
+    #[test]
+    fn original_apk_is_persistent() {
+        let paths = Paths::new("files", "cache");
+        assert_eq!(paths.picked_apk(), Path::new("files/picked.apk"));
     }
 }

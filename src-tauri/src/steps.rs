@@ -168,6 +168,21 @@ pub fn copy_apk(mut source: impl Read, size: Option<u64>, dest: &Path, progress:
     }
 }
 
+/// Copy a candidate to a sibling temporary file and publish only after validation.
+pub fn pick_apk(source: impl Read, size: Option<u64>, dest: &Path, abis: &[String], progress: &mut Forward) -> Result<(u64, ApkVerdict)> {
+    let parent = dest.parent().context("APK destination has no parent")?;
+    std::fs::create_dir_all(parent)?;
+    let temp = tempfile::NamedTempFile::new_in(parent)?;
+    let copied = copy_apk(source, size, temp.path(), progress)?;
+    progress.report(Message::CheckingApk);
+    let verdict = inspect(temp.path(), abis);
+    if matches!(verdict, ApkVerdict::Supported { .. }) {
+        temp.persist(dest).map_err(|e| e.error)?;
+        #[cfg(unix)] std::fs::File::open(parent)?.sync_all()?;
+    }
+    Ok((copied, verdict))
+}
+
 /// Inspect the copied APK for this device.
 pub fn inspect(apk: &Path, device_abis: &[String]) -> ApkVerdict {
     let inspection = hd_patcher::inspect(apk).map_err(|e| format!("{e:#}"));
@@ -546,6 +561,17 @@ mod tests {
                 name: "x".into()
             }
         );
+    }
+
+    #[test]
+    fn invalid_pick_preserves_existing_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let dest = dir.path().join("picked.apk");
+        std::fs::write(&dest, b"previous").unwrap();
+        let sink: Sink = Arc::new(|_| {});
+        let (_, verdict) = pick_apk(&b"invalid"[..], None, &dest, &[], &mut Forward::new("copy", sink)).unwrap();
+        assert!(!matches!(verdict, ApkVerdict::Supported { .. }));
+        assert_eq!(std::fs::read(dest).unwrap(), b"previous");
     }
 
     #[test]
